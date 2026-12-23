@@ -27,7 +27,7 @@ struct AddTaskIntent: AppIntent {
         let maxExistingId = tasks.map { $0.id }.max() ?? 10
         let nextId = max(11, max(storedNextId, maxExistingId + 1))
 
-        let fmt = ISO8601DateFormatter()
+        let fmt = ISO8601DateFormatter.localDate()
         fmt.formatOptions = [.withFullDate]
         let today = fmt.string(from: Date())
 

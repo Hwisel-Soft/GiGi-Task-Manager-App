@@ -51,7 +51,7 @@ struct LapsedSessionModal: View {
                         Button {
                             store.completeTask(task.id)
                         } label: {
-                            Text("✓ Mark Complete")
+                            Label("Mark Complete", systemImage: "checkmark.circle.fill")
                                 .font(.subheadline.weight(.heavy))
                                 .foregroundColor(.white)
                                 .frame(maxWidth: .infinity)
@@ -67,7 +67,7 @@ struct LapsedSessionModal: View {
                             store.selectedTaskId = task.id
                             store.showBookTime = true
                         } label: {
-                            Text("🔄 Reschedule")
+                            Label("Reschedule", systemImage: "arrow.triangle.2.circlepath")
                                 .font(.subheadline.bold())
                                 .foregroundColor(C.primary)
                                 .frame(maxWidth: .infinity)

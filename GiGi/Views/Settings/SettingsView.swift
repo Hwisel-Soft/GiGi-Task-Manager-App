@@ -159,7 +159,7 @@ struct SettingsView: View {
                     ForEach(store.categories) { cat in
                         VStack(spacing: 0) {
                             HStack {
-                                Text("🏷")
+                                Image(systemName: "tag.fill").foregroundColor(C.primary)
                                 Text(cat.name)
                                     .font(.subheadline)
                                     .foregroundColor(C.text)
@@ -632,9 +632,9 @@ struct SettingsView: View {
                                     .font(.caption2.weight(.semibold))
                                     .foregroundColor(C.text)
                                     .lineLimit(1)
-                                if let s = task.startTime, let p = task.period {
+                                if let start = store.startTimeLabel(task) {
                                     Spacer()
-                                    Text("\(s) \(p)")
+                                    Text(start)
                                         .font(.caption2)
                                         .foregroundColor(C.muted)
                                 }

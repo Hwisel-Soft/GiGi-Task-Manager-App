@@ -37,7 +37,7 @@ struct WaitingView: View {
             if store.waitingTasks.isEmpty {
                 Spacer()
                 VStack(spacing: 12) {
-                    Text("🎉").font(.system(size: 48))
+                    ArtBadge.celebrate()
                     Text("No dependencies.")
                         .font(.headline.bold())
                         .foregroundColor(C.text)
@@ -84,7 +84,7 @@ struct WaitingView: View {
                 Text(task.title)
                     .font(.subheadline.bold())
                     .foregroundColor(C.text)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text("Waiting on \(task.waitingOn ?? "someone")")
                     .font(.caption)
                     .foregroundColor(C.muted)
@@ -127,7 +127,7 @@ struct WaitingView: View {
 
     func followUpLabel(_ task: GTask) -> String? {
         guard let dateStr = task.followUpDate, !store.isFollowUpDue(task) else { return nil }
-        let isoFmt = ISO8601DateFormatter(); isoFmt.formatOptions = [.withFullDate]; isoFmt.timeZone = .current
+        let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]; isoFmt.timeZone = .current
         guard let date = isoFmt.date(from: dateStr) else { return nil }
         let df = DateFormatter(); df.dateStyle = .medium; df.timeStyle = .none
         return "Follow up: \(df.string(from: date))"

@@ -85,7 +85,7 @@ struct HistoryView: View {
 
     func formatDateLabel(_ iso: String?) -> String? {
         guard let iso else { return nil }
-        let fmt = ISO8601DateFormatter(); fmt.formatOptions = [.withFullDate]
+        let fmt = ISO8601DateFormatter.localDate(); fmt.formatOptions = [.withFullDate]
         guard let d = fmt.date(from: iso) else { return iso }
         let cal = Calendar.current
         if cal.isDateInToday(d) { return "Today" }
@@ -102,7 +102,7 @@ struct HistoryView: View {
                     .font(.subheadline.bold())
                     .foregroundColor(C.muted)
                     .strikethrough(isCompleted, color: C.muted)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 6) {
                     if isCompleted, let t = task.completedTime, let d = formatDateLabel(task.completedDateLabel) {
                         Text("\(d) · \(t)")
@@ -147,7 +147,7 @@ struct HistoryView: View {
     @ViewBuilder
     func emptyState(emoji: String, title: String, sub: String) -> some View {
         VStack(spacing: 12) {
-            Text(emoji).font(.system(size: 48))
+            if emoji == "🗑" { ArtBadge.trash() } else { ArtBadge.done() }
             Text(title).font(.headline.bold()).foregroundColor(C.text)
             Text(sub).font(.callout).foregroundColor(C.muted)
         }
@@ -167,7 +167,7 @@ struct InsightsView: View {
         guard store.insightsPeriod != .allTime else { return all }
         let cal = Calendar.current
         let now = Date()
-        let isoFmt = ISO8601DateFormatter(); isoFmt.formatOptions = [.withFullDate]
+        let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
         let (start, end): (Date, Date)
         switch store.insightsPeriod {
         case .thisWeek:

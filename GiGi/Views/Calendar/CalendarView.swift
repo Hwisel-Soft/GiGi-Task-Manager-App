@@ -35,7 +35,7 @@ struct CalendarView: View {
 
     private var selectedDayISO: String {
         let d = Calendar.current.date(byAdding: .day, value: store.calSelDay, to: startOfViewedWeek)!
-        let f = ISO8601DateFormatter(); f.formatOptions = [.withFullDate]
+        let f = ISO8601DateFormatter.localDate(); f.formatOptions = [.withFullDate]
         return f.string(from: d)
     }
 
@@ -43,7 +43,7 @@ struct CalendarView: View {
         let dateStr = selectedDayISO
         return store.scheduledTasks.filter { t in
             if let bd = t.bookedDate { return bd == dateStr }
-            let isoFmt = ISO8601DateFormatter(); isoFmt.formatOptions = [.withFullDate]
+            let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
             return dateStr == isoFmt.string(from: Date())
         }
     }
@@ -65,7 +65,7 @@ struct CalendarView: View {
     }
 
     private var overdueWaitingForSelectedDay: [GTask] {
-        let isoFmt = ISO8601DateFormatter(); isoFmt.formatOptions = [.withFullDate]
+        let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
         let todayStr = isoFmt.string(from: Date())
         guard selectedDayISO == todayStr else { return [] }
         return store.waitingTasks.filter { store.isFollowUpDue($0) }
@@ -77,6 +77,30 @@ struct CalendarView: View {
         let lapsed = store.lapsedTasks.filter { $0.bookedDate == dateStr }.count
         let completed = store.completedTasks.filter { $0.completedDateLabel == dateStr }.count
         return booked + lapsed + completed + overdueWaitingForSelectedDay.count
+    }
+
+    private func shiftDay(_ delta: Int) {
+        let next = store.calSelDay + delta
+        withAnimation(.easeInOut(duration: 0.2)) {
+            if next > 6 {
+                weekOffset += 1
+                store.calSelDay = 0
+            } else if next < 0 {
+                weekOffset -= 1
+                store.calSelDay = 6
+            } else {
+                store.calSelDay = next
+            }
+        }
+    }
+
+    private var daySwipe: some Gesture {
+        DragGesture(minimumDistance: 30)
+            .onEnded { v in
+                let w = v.translation.width
+                guard abs(w) > 60, abs(w) > abs(v.translation.height) * 1.5 else { return }
+                shiftDay(w < 0 ? 1 : -1)
+            }
     }
 
     private var colorfulBgs: [Color] {
@@ -175,7 +199,7 @@ struct CalendarView: View {
                 ScrollView {
                     if tasksForSelectedDay.isEmpty && completedForSelectedDay.isEmpty && lapsedForSelectedDay.isEmpty && overdueWaitingForSelectedDay.isEmpty {
                         VStack(spacing: 12) {
-                            Text(dayEmoji).font(.system(size: 48))
+                            ArtBadge.forWeekday(store.calSelDay)
                             Text(dayEmptyTitle)
                                 .font(.headline.bold())
                                 .foregroundColor(C.text)
@@ -208,8 +232,9 @@ struct CalendarView: View {
                         .padding(.vertical, 16)
                     }
                 }
-                .padding(.bottom, store.calDrawerOpen ? 340 : 80)
+                .padding(.bottom, store.calDrawerOpen ? 352 : 92)
             }
+            .simultaneousGesture(daySwipe)
             .background(C.bg)
             .hideNavigationBar()
             .onAppear {
@@ -218,6 +243,7 @@ struct CalendarView: View {
 
             // Unscheduled Drawer
             UnscheduledDrawer()
+                .padding(.bottom, 12)
 
             // FAB
             Button {
@@ -242,7 +268,7 @@ struct CalendarView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-            .padding(.bottom, store.calDrawerOpen ? 356 : 96)
+            .padding(.bottom, store.calDrawerOpen ? 368 : 108)
             .padding(.trailing, 20)
         }
     }
@@ -266,10 +292,10 @@ struct CalendarView: View {
                 Text(task.title)
                     .font(.subheadline.bold())
                     .foregroundColor((completed || lapsed) ? C.muted : C.text)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
                     .strikethrough(completed, color: C.muted)
-                if let s = task.startTime, let e = task.endTime, let p = task.period {
-                    Text("\(s) – \(e) \(p)")
+                if let range = store.timeRangeLabel(task) {
+                    Text(range)
                         .font(.caption.weight(.semibold))
                         .foregroundColor(C.muted)
                 }
@@ -355,10 +381,6 @@ struct CalendarView: View {
         return table[day][bucket]
     }
 
-    var dayEmoji: String {
-        ["☀️", "🌙", "⚡", "🎯", "🌈", "🔥", "✨"][store.calSelDay % 7]
-    }
-
     var dayEmptyTitle: String {
         ["Clean slate!", "Wide open.", "Free as a bird.", "Nothing yet.", "All yours.", "Empty canvas.", "Open schedule."][store.calSelDay % 7]
     }
@@ -418,7 +440,7 @@ struct UnscheduledDrawer: View {
                                     Text(task.title)
                                         .font(.callout.weight(.semibold))
                                         .foregroundColor(C.text)
-                                        .lineLimit(1)
+                                        .fixedSize(horizontal: false, vertical: true)
                                     HStack(spacing: 6) {
                                         Text(task.priority.label)
                                             .font(.caption2)
@@ -447,6 +469,8 @@ struct UnscheduledDrawer: View {
                             }
                             .padding(.horizontal, 20)
                             .padding(.vertical, 6)
+                            .contentShape(Rectangle())
+                            .onTapGesture { store.openTask(task.id) }
                         }
                     }
                 }

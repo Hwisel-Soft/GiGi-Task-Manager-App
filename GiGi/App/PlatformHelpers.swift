@@ -41,3 +41,27 @@ func gigiCopyToClipboard(_ text: String) {
     NSPasteboard.general.setString(text, forType: .string)
     #endif
 }
+
+extension ISO8601DateFormatter {
+    /// Date-only ("2026-12-22") formatter in the device time zone. The plain initializer defaults to GMT,
+    /// which makes "today" roll over to tomorrow in the evening for users west of Greenwich.
+    static func localDate() -> ISO8601DateFormatter {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withFullDate]
+        f.timeZone = .current
+        return f
+    }
+}
+
+enum GHaptic { case light, success }
+
+func gigiHaptic(_ kind: GHaptic) {
+    #if canImport(UIKit)
+    switch kind {
+    case .light: UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+    case .success: UINotificationFeedbackGenerator().notificationOccurred(.success)
+    }
+    #elseif canImport(AppKit)
+    NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .default)
+    #endif
+}

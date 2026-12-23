@@ -101,7 +101,7 @@ struct TaskDetailView: View {
                     .padding(.bottom, 20)
 
                     // Booked block
-                    if task.state == .booked, let s = task.startTime, let e = task.endTime, let p = task.period {
+                    if task.state == .booked, let range = store.timeRangeLabel(task) {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("BOOKED")
@@ -113,7 +113,7 @@ struct TaskDetailView: View {
                                         .font(.footnote.weight(.semibold))
                                         .foregroundColor(C.sub)
                                 }
-                                Text("\(s) – \(e) \(p)")
+                                Text(range)
                                     .font(.subheadline.bold())
                                     .foregroundColor(C.text)
                             }
@@ -178,7 +178,7 @@ struct TaskDetailView: View {
                             Divider().padding(.top, 10)
                             Button {
                                 if !showExtendPicker {
-                                    let isoFmt = ISO8601DateFormatter(); isoFmt.formatOptions = [.withFullDate]; isoFmt.timeZone = .current
+                                    let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]; isoFmt.timeZone = .current
                                     let tomorrow = Calendar.current.date(byAdding: .day, value: 1,
                                         to: Calendar.current.startOfDay(for: Date())) ?? Date()
                                     let stored = isoFmt.date(from: task.followUpDate ?? "") ??
@@ -259,21 +259,25 @@ struct TaskDetailView: View {
 
                     // Notes
                     sectionLabel("Notes")
-                    TextField("Add notes…", text: Binding(
+                    let notesBinding = Binding(
                         get: { task.notes },
                         set: { store.updateNotes(task.id, $0) }
-                    ), axis: .vertical)
-                        .font(.callout)
-                        .foregroundColor(C.text)
-                        .tint(C.primary)
-                        .lineSpacing(4)
-                        .lineLimit(3...)
-                        .padding(12)
-                        .frame(minHeight: 60, alignment: .topLeading)
-                        .background(C.card)
-                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(C.border, lineWidth: 1.5))
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
-                        .padding(.bottom, 18)
+                    )
+                    HStack(alignment: .top, spacing: 8) {
+                        TextField("Add notes…", text: notesBinding, axis: .vertical)
+                            .font(.callout)
+                            .foregroundColor(C.text)
+                            .tint(C.primary)
+                            .lineSpacing(4)
+                            .lineLimit(3...)
+                        DictationButton(text: notesBinding)
+                    }
+                    .padding(12)
+                    .frame(minHeight: 60, alignment: .topLeading)
+                    .background(C.card)
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(C.border, lineWidth: 1.5))
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                    .padding(.bottom, 18)
 
                     // Category
                     if !task.category.isEmpty {
@@ -375,7 +379,7 @@ struct TaskDetailView: View {
     }
 
     private static let isoFmt: ISO8601DateFormatter = {
-        let f = ISO8601DateFormatter()
+        let f = ISO8601DateFormatter.localDate()
         f.formatOptions = [.withFullDate]
         f.timeZone = .current
         return f
@@ -425,7 +429,7 @@ struct TaskDetailView: View {
     }
 
     func followUpLabel(_ task: GTask) -> String {
-        let isoFmt = ISO8601DateFormatter(); isoFmt.formatOptions = [.withFullDate]; isoFmt.timeZone = .current
+        let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]; isoFmt.timeZone = .current
         guard let dateStr = task.followUpDate, let date = isoFmt.date(from: dateStr) else {
             return "Set Follow-up Date"
         }

@@ -9,11 +9,10 @@ var sharedDefaults: UserDefaults { UserDefaults(suiteName: appGroupId) ?? .stand
 // MARK: - Supporting Types
 
 enum AppTab: String, Hashable, CaseIterable {
-    case today, tasks, calendar, history, settings
+    case tasks, calendar, history, settings
 
     var title: String {
         switch self {
-        case .today:    "Today"
         case .tasks:    "Tasks"
         case .calendar: "Calendar"
         case .history:  "History"
@@ -23,7 +22,6 @@ enum AppTab: String, Hashable, CaseIterable {
 
     var icon: String {
         switch self {
-        case .today:    "sun.max"
         case .tasks:    "checklist"
         case .calendar: "calendar"
         case .history:  "clock.arrow.circlepath"
@@ -61,6 +59,15 @@ struct BookForm {
     var minute: Int = 0
     var period: String = "PM"
     var duration: String = "1h"
+
+    /// 24-hour view of hour + period, so the UI can drop AM/PM while storage stays unchanged.
+    var hour24: Int {
+        get { period == "PM" ? (hour == 12 ? 12 : hour + 12) : (hour == 12 ? 0 : hour) }
+        set {
+            period = newValue >= 12 ? "PM" : "AM"
+            hour = newValue % 12 == 0 ? 12 : newValue % 12
+        }
+    }
 
     init(duration: String = "1h") {
         self.date = Calendar.current.startOfDay(for: Date())
@@ -120,9 +127,10 @@ final class AppStore {
     var defaultCategory: String
 
     // MARK: Navigation
-    var selectedTab: AppTab = .today
+    var selectedTab: AppTab = .tasks
     var selectedTaskId: Int? = nil
     var showDetail: Bool = false
+    var celebration: Celebration? = nil
 
     // MARK: Sheets
     var showAddTask: Bool = false
@@ -434,7 +442,7 @@ final class AppStore {
     func autoUpdateAges() {
         let cal = Calendar.current
         let today = cal.startOfDay(for: Date())
-        let isoFmt = ISO8601DateFormatter()
+        let isoFmt = ISO8601DateFormatter.localDate()
         isoFmt.formatOptions = [.withFullDate]
         isoFmt.timeZone = .current
         var changed = false
@@ -473,7 +481,7 @@ final class AppStore {
         let now = Date()
         let nowMins = Calendar.current.component(.hour, from: now) * 60
                     + Calendar.current.component(.minute, from: now)
-        let isoFmt = ISO8601DateFormatter(); isoFmt.formatOptions = [.withFullDate]
+        let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
         let todayStr = isoFmt.string(from: now)
         return tasks.first { t in
             guard t.state == .booked, !dismissedLapseIds.contains(t.id),
@@ -487,7 +495,7 @@ final class AppStore {
     var hasOverdueWaiting: Bool { waitingTasks.contains { isFollowUpDue($0) } }
     var lapsedTasks: [GTask] {
         let now = Date()
-        let isoFmt = ISO8601DateFormatter(); isoFmt.formatOptions = [.withFullDate]
+        let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
         let todayStr = isoFmt.string(from: now)
         let nowMins = Calendar.current.component(.hour, from: now) * 60
                     + Calendar.current.component(.minute, from: now)
@@ -504,7 +512,7 @@ final class AppStore {
     }
     var scheduledTasks: [GTask] {
         let now = Date()
-        let isoFmt = ISO8601DateFormatter(); isoFmt.formatOptions = [.withFullDate]
+        let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
         let todayStr = isoFmt.string(from: now)
         let nowMins = Calendar.current.component(.hour, from: now) * 60
                     + Calendar.current.component(.minute, from: now)
@@ -520,7 +528,7 @@ final class AppStore {
         .sorted { timeToMinutes($0.startTime, $0.period) < timeToMinutes($1.startTime, $1.period) }
     }
     var todaysScheduledTasks: [GTask] {
-        let isoFmt = ISO8601DateFormatter(); isoFmt.formatOptions = [.withFullDate]
+        let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
         let todayStr = isoFmt.string(from: Date())
         return tasks.filter { t in
             guard t.state == .booked else { return false }
@@ -542,7 +550,7 @@ final class AppStore {
 
     func isFollowUpDue(_ task: GTask) -> Bool {
         guard let s = task.followUpDate else { return false }
-        let f = ISO8601DateFormatter()
+        let f = ISO8601DateFormatter.localDate()
         f.formatOptions = [.withFullDate]
         f.timeZone = .current
         guard let d = f.date(from: s) else { return false }
@@ -552,7 +560,7 @@ final class AppStore {
     func isLapsed(_ task: GTask) -> Bool {
         guard task.state == .booked else { return false }
         let now = Date()
-        let isoFmt = ISO8601DateFormatter(); isoFmt.formatOptions = [.withFullDate]
+        let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
         let todayStr = isoFmt.string(from: now)
         if let bd = task.bookedDate, bd != todayStr { return false }
         let nowMins = Calendar.current.component(.hour, from: now) * 60
@@ -581,6 +589,20 @@ final class AppStore {
         let start = timeToMinutes(task.startTime, task.period)
         let end = timeToMinutes(task.endTime, task.period)
         return end < start ? end + 12 * 60 : end
+    }
+
+    func clock24(_ minutes: Int) -> String {
+        String(format: "%02d:%02d", (minutes / 60) % 24, minutes % 60)
+    }
+
+    func startTimeLabel(_ task: GTask) -> String? {
+        guard task.startTime != nil, task.period != nil else { return nil }
+        return clock24(timeToMinutes(task.startTime, task.period))
+    }
+
+    func timeRangeLabel(_ task: GTask, separator: String = " – ") -> String? {
+        guard let start = startTimeLabel(task), task.endTime != nil else { return nil }
+        return start + separator + clock24(endTimeMinutes(task))
     }
 
     func categoryColor(_ name: String) -> Color {
@@ -637,8 +659,9 @@ final class AppStore {
     // MARK: Task Actions
     func completeTask(_ id: Int) {
         let timeFmt = DateFormatter(); timeFmt.timeStyle = .short
-        let isoFmt = ISO8601DateFormatter(); isoFmt.formatOptions = [.withFullDate]
-        if let task = tasks.first(where: { $0.id == id }) { removeCalendarEvent(for: task) }
+        let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
+        let completing = tasks.first(where: { $0.id == id })
+        if let task = completing { removeCalendarEvent(for: task) }
         notifSvc.cancelSessionEnd(taskId: id)
         update(id) { t in
             t.state = .completed
@@ -649,10 +672,11 @@ final class AppStore {
         if showDetail && selectedTaskId == id { goBack() }
         swipedTaskId = nil
         dismissedLapseIds.append(id)
+        if let completing { celebrateCompletion(of: completing) }
     }
 
     func deleteTask(_ id: Int) {
-        let isoFmt = ISO8601DateFormatter(); isoFmt.formatOptions = [.withFullDate]
+        let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
         if let task = tasks.first(where: { $0.id == id }) { removeCalendarEvent(for: task) }
         notifSvc.cancelSessionEnd(taskId: id)
         update(id) { t in
@@ -676,7 +700,7 @@ final class AppStore {
     func unblockTask(_ id: Int) {
         notifSvc.cancelSessionEnd(taskId: id)
         notifSvc.cancelFollowUp(taskId: id)
-        let isoFmt = ISO8601DateFormatter(); isoFmt.formatOptions = [.withFullDate]
+        let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
         let today = Calendar.current.startOfDay(for: Date())
         update(id) { t in
             let restoreBooked: Bool = {
@@ -702,7 +726,7 @@ final class AppStore {
     }
 
     func extendFollowUp(_ id: Int, to date: Date) {
-        let isoFmt = ISO8601DateFormatter(); isoFmt.formatOptions = [.withFullDate]; isoFmt.timeZone = .current
+        let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]; isoFmt.timeZone = .current
         let dateStr = isoFmt.string(from: date)
         update(id) { t in
             t.followUpDate = dateStr
@@ -754,7 +778,7 @@ final class AppStore {
     func addTask() {
         let title = addForm.title.trimmingCharacters(in: .whitespaces)
         guard !title.isEmpty else { return }
-        let isoToday = { let f = ISO8601DateFormatter(); f.formatOptions = [.withFullDate]; return f.string(from: Date()) }()
+        let isoToday = { let f = ISO8601DateFormatter.localDate(); f.formatOptions = [.withFullDate]; return f.string(from: Date()) }()
         let t = GTask(
             id: nextId,
             title: title,
@@ -786,7 +810,7 @@ final class AppStore {
     }
 
     func moveToWaiting(_ id: Int) {
-        let isoFmt = ISO8601DateFormatter(); isoFmt.formatOptions = [.withFullDate]
+        let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
         let waitingOn = waitForm.name.isEmpty ? "Someone" : waitForm.name
         let followUpDateStr = waitForm.followUpDate.isEmpty ? nil : waitForm.followUpDate
         update(id) { t in
@@ -816,7 +840,7 @@ final class AppStore {
             form.date = pending
             pendingBookDate = nil
         } else if let bd = task?.bookedDate {
-            let isoFmt = ISO8601DateFormatter()
+            let isoFmt = ISO8601DateFormatter.localDate()
             isoFmt.formatOptions = [.withFullDate]
             isoFmt.timeZone = .current
             if let d = isoFmt.date(from: bd) {
@@ -868,7 +892,7 @@ final class AppStore {
         let startDate = cal.date(bySettingHour: h24, minute: bookForm.minute, second: 0,
                                  of: bookForm.date) ?? bookForm.date
         guard startDate >= Date() else { return }
-        let isoFmt = ISO8601DateFormatter(); isoFmt.formatOptions = [.withFullDate]
+        let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
         let isoDate = isoFmt.string(from: bookForm.date)
 
         update(id) { t in
@@ -1008,7 +1032,7 @@ final class AppStore {
             : String(format: String(localized: "%lld follow-ups"), followUp)) }
         var body = parts.isEmpty ? String(localized: "All clear for today!") : parts.joined(separator: " · ")
         // Append the "why" for today's highest-priority scheduled task that has one
-        let isoFmt = ISO8601DateFormatter(); isoFmt.formatOptions = [.withFullDate]; isoFmt.timeZone = .current
+        let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]; isoFmt.timeZone = .current
         let todayStr = isoFmt.string(from: Date())
         let todayTopTask = scheduledTasks
             .filter { $0.bookedDate == todayStr }
@@ -1029,7 +1053,7 @@ final class AppStore {
     func scheduleSessionEndNotification(for task: GTask) {
         guard lapsedAlert,
               let bd = task.bookedDate, task.endTime != nil, task.period != nil else { return }
-        let isoFmt = ISO8601DateFormatter(); isoFmt.formatOptions = [.withFullDate]
+        let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
         guard let dayDate = isoFmt.date(from: bd) else { return }
         let correctedEndMins = endTimeMinutes(task)
         guard correctedEndMins > 0 else { return }
@@ -1056,7 +1080,7 @@ final class AppStore {
     static let weekdayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 
     private func weeklyStatsBody() -> String {
-        let isoFmt = ISO8601DateFormatter()
+        let isoFmt = ISO8601DateFormatter.localDate()
         isoFmt.formatOptions = [.withFullDate]
         isoFmt.timeZone = .current
         let cal = Calendar.current
@@ -1146,7 +1170,7 @@ final class AppStore {
         if period == "AM" && h == 12 { h = 0 }
         let selStart = h * 60 + minute
         let selEnd = selStart + mins
-        let isoFmt = ISO8601DateFormatter(); isoFmt.formatOptions = [.withFullDate]
+        let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
         let targetDate = isoFmt.string(from: bookForm.date)
         return tasks.first { t in
             guard t.state == .booked, t.id != excludeId else { return false }

@@ -90,13 +90,13 @@ struct TaskCardView: View {
                 Text(task.title)
                     .font(.subheadline.weight(.semibold))
                     .foregroundColor(C.text)
-                    .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 // Meta row
                 HStack(spacing: 5) {
-                    if let s = task.startTime, let e = task.endTime, let p = task.period {
+                    if let range = store.timeRangeLabel(task, separator: "–") {
                         let dateLabel = task.bookedDate.map { scheduledDateLabel($0) } ?? ""
-                        let timeLabel = dateLabel.isEmpty ? "\(s)–\(e) \(p)" : "\(dateLabel) · \(s)–\(e) \(p)"
+                        let timeLabel = dateLabel.isEmpty ? range : "\(dateLabel) · \(range)"
                         Text(timeLabel)
                             .foregroundColor(store.isLapsed(task) ? C.high : C.primary)
                             .fontWeight(.semibold)
@@ -231,8 +231,8 @@ struct TaskCardView: View {
 
     private var cardAccessibilityLabel: String {
         var parts = [task.title, "\(task.priority.label) priority"]
-        if let s = task.startTime, let e = task.endTime, let p = task.period {
-            parts.append("Scheduled \(s) to \(e) \(p)")
+        if let range = store.timeRangeLabel(task, separator: " to ") {
+            parts.append("Scheduled \(range)")
         }
         if task.age > 0 { parts.append("Carried \(task.age) days") }
         if store.isLapsed(task) { parts.append("Lapsed") }
@@ -277,7 +277,7 @@ struct TaskCardView: View {
     }
 
     private static let isoFmt: ISO8601DateFormatter = {
-        let f = ISO8601DateFormatter()
+        let f = ISO8601DateFormatter.localDate()
         f.formatOptions = [.withFullDate]
         f.timeZone = .current
         return f

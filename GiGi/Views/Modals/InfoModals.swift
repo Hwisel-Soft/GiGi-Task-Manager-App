@@ -8,7 +8,7 @@ struct SiriInfoModal: View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
-                    Text("🎙")
+                    Image(systemName: "mic.fill")
                         .font(.title2)
                         .frame(width: 48, height: 48)
                         .background(Color(hex: "#FCE4EC"))
@@ -94,7 +94,7 @@ struct MicInfoModal: View {
                         .font(.caption2.bold())
                         .foregroundColor(C.primary)
                         .tracking(0.5)
-                    Text("🎙 \"Send invoice to Acme by Friday\"")
+                    Text("\"Send invoice to Acme by Friday\"")
                         .font(.callout)
                         .italic()
                         .foregroundColor(C.text)

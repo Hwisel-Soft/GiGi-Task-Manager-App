@@ -63,73 +63,59 @@ struct BookTimeSheet: View {
                             if newVal < minDate { store.bookForm.date = minDate }
                         }
 
-                    // Time picker
+                    // Time picker (24-hour)
                     sectionLabel("Time")
-                    HStack(spacing: 8) {
-                        // Hour picker
-                        Picker("Hour", selection: $store.bookForm.hour) {
-                            ForEach(1...12, id: \.self) { h in
-                                Text("\(h)").tag(h)
+                    HStack(spacing: 6) {
+                        #if os(iOS)
+                        Picker("Hour", selection: $store.bookForm.hour24) {
+                            ForEach(0..<24, id: \.self) { h in
+                                Text(String(format: "%02d", h)).tag(h)
                             }
                         }
-                        #if os(iOS)
                         .pickerStyle(.wheel)
-                        .frame(width: 70, height: 100)
+                        .frame(width: 90, height: 130)
                         .clipped()
-                        .background(C.card)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                        #else
-                        .pickerStyle(.menu)
-                        .frame(width: 80)
-                        #endif
+                        .accessibilityLabel("Hour")
 
                         Text(":")
-                            .font(.title2.bold())
+                            .font(.title.bold())
                             .foregroundColor(C.text)
 
-                        // Minute picker
-                        #if os(iOS)
                         Picker("Minute", selection: $store.bookForm.minute) {
                             ForEach([0, 15, 30, 45], id: \.self) { m in
                                 Text(String(format: "%02d", m)).tag(m)
                             }
                         }
                         .pickerStyle(.wheel)
-                        .frame(width: 70, height: 100)
+                        .frame(width: 90, height: 130)
                         .clipped()
-                        .background(C.card)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .accessibilityLabel("Minute")
                         #else
-                        // Use Menu instead of Picker on macOS — SwiftUI Picker drops
-                        // tag 0 on macOS, showing the label "Minute" instead of "00".
+                        // Menus instead of Picker on macOS — SwiftUI Picker drops
+                        // tag 0 on macOS, showing the label instead of "00".
+                        Menu(String(format: "%02d", store.bookForm.hour24)) {
+                            ForEach(0..<24, id: \.self) { h in
+                                Button(String(format: "%02d", h)) { store.bookForm.hour24 = h }
+                            }
+                        }
+                        .frame(width: 80)
+
+                        Text(":")
+                            .font(.title.bold())
+                            .foregroundColor(C.text)
+
                         Menu(String(format: "%02d", store.bookForm.minute)) {
                             ForEach([0, 15, 30, 45], id: \.self) { m in
-                                Button(String(format: "%02d", m)) {
-                                    store.bookForm.minute = m
-                                }
+                                Button(String(format: "%02d", m)) { store.bookForm.minute = m }
                             }
                         }
                         .frame(width: 80)
                         #endif
-
-                        Spacer()
-
-                        // AM/PM
-                        VStack(spacing: 6) {
-                            ForEach(["AM", "PM"], id: \.self) { p in
-                                Button { store.bookForm.period = p } label: {
-                                    Text(p)
-                                        .font(.callout.bold())
-                                        .foregroundColor(store.bookForm.period == p ? .white : C.muted)
-                                        .frame(width: 52, height: 40)
-                                        .background(store.bookForm.period == p ? C.primary : C.card)
-                                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel(store.bookForm.period == p ? "\(p), selected" : p)
-                            }
-                        }
                     }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .background(C.card)
+                    .clipShape(RoundedRectangle(cornerRadius: 16))
 
                     // Duration
                     sectionLabel("Duration")
@@ -175,8 +161,8 @@ struct BookTimeSheet: View {
                                 Text("Conflicts with: \(c.title)")
                                     .font(.footnote.weight(.semibold))
                                     .foregroundColor(C.text)
-                                if let s = c.startTime, let e = c.endTime, let p = c.period {
-                                    Text("\(s) – \(e) \(p)  ·  You can still proceed.")
+                                if let range = store.timeRangeLabel(c) {
+                                    Text("\(range)  ·  You can still proceed.")
                                         .font(.caption2)
                                         .foregroundColor(C.muted)
                                 }
@@ -256,7 +242,7 @@ struct BookTimeSheet: View {
 
     func externalConflictTimeLabel(_ event: EKEvent) -> String {
         guard let start = event.startDate, let end = event.endDate else { return "" }
-        let f = DateFormatter(); f.dateFormat = "h:mm a"
+        let f = DateFormatter(); f.dateFormat = "HH:mm"
         return "\(f.string(from: start)) – \(f.string(from: end))"
     }
 }

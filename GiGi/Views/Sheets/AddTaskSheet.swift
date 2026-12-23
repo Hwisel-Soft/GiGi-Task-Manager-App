@@ -119,7 +119,7 @@ struct AddTaskSheet: View {
                     label("Deadline (optional)")
                     if store.addForm.deadline.isEmpty {
                         Button {
-                            let f = ISO8601DateFormatter(); f.formatOptions = [.withFullDate]
+                            let f = ISO8601DateFormatter.localDate(); f.formatOptions = [.withFullDate]
                             store.addForm.deadline = f.string(from: Date())
                         } label: {
                             HStack {
@@ -157,15 +157,18 @@ struct AddTaskSheet: View {
 
                     // Notes
                     label("Notes")
-                    TextField("Add notes…", text: $store.addForm.notes, axis: .vertical)
-                        .font(.callout)
-                        .foregroundColor(C.text)
-                        .tint(C.primary)
-                        .lineLimit(3...6)
-                        .padding(14)
-                        .background(C.card)
-                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(C.border, lineWidth: 1.5))
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                    HStack(alignment: .top, spacing: 8) {
+                        TextField("Add notes…", text: $store.addForm.notes, axis: .vertical)
+                            .font(.callout)
+                            .foregroundColor(C.text)
+                            .tint(C.primary)
+                            .lineLimit(3...6)
+                        DictationButton(text: $store.addForm.notes)
+                    }
+                    .padding(14)
+                    .background(C.card)
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(C.border, lineWidth: 1.5))
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
 
                     // Motivation (why)
                     label("Why does this matter? (optional)")
@@ -246,11 +249,11 @@ struct AddTaskSheet: View {
     private var deadlineBinding: Binding<Date> {
         Binding(
             get: {
-                let f = ISO8601DateFormatter(); f.formatOptions = [.withFullDate]
+                let f = ISO8601DateFormatter.localDate(); f.formatOptions = [.withFullDate]
                 return f.date(from: store.addForm.deadline) ?? Date()
             },
             set: { d in
-                let f = ISO8601DateFormatter(); f.formatOptions = [.withFullDate]
+                let f = ISO8601DateFormatter.localDate(); f.formatOptions = [.withFullDate]
                 store.addForm.deadline = f.string(from: d)
             }
         )

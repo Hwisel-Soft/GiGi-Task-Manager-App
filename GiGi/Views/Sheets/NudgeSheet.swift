@@ -50,7 +50,7 @@ struct NudgeSheet: View {
                     // Action buttons
                     VStack(spacing: 10) {
                         #if os(iOS)
-                        nudgeButton(label: "💬 Messages", bg: C.green) {
+                        nudgeButton(label: "Messages", icon: "message.fill", bg: C.green) {
                             let encoded = nudgeMessage.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
                             if let url = URL(string: "sms:?body=\(encoded)") {
                                 gigiOpenURL(url)
@@ -58,7 +58,7 @@ struct NudgeSheet: View {
                             store.showNudgeSheet = false
                         }
                         #endif
-                        nudgeButton(label: "✉ Mail", bg: C.primary) {
+                        nudgeButton(label: "Mail", icon: "envelope.fill", bg: C.primary) {
                             let subject = "Following up: \(t.title)".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
                             let body = nudgeMessage.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
                             if let url = URL(string: "mailto:?subject=\(subject)&body=\(body)") {
@@ -66,7 +66,7 @@ struct NudgeSheet: View {
                             }
                             store.showNudgeSheet = false
                         }
-                        nudgeButton(label: "📋 Copy", bg: C.card, fgColor: C.text, bordered: true) {
+                        nudgeButton(label: "Copy", icon: "doc.on.doc.fill", bg: C.card, fgColor: C.text, bordered: true) {
                             gigiCopyToClipboard(nudgeMessage)
                             store.showNudgeSheet = false
                         }
@@ -93,9 +93,9 @@ struct NudgeSheet: View {
     }
 
     @ViewBuilder
-    func nudgeButton(label: String, bg: Color, fgColor: Color = .white, bordered: Bool = false, action: @escaping () -> Void) -> some View {
+    func nudgeButton(label: String, icon: String, bg: Color, fgColor: Color = .white, bordered: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(label)
+            Label(label, systemImage: icon)
                 .font(.subheadline.bold())
                 .foregroundColor(fgColor)
                 .frame(maxWidth: .infinity)

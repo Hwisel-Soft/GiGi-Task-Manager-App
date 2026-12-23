@@ -48,6 +48,10 @@ struct TasksView: View {
                 .padding(.top, 18)
                 .padding(.bottom, 12)
 
+                ProgressCard()
+                    .padding(.horizontal, 24)
+                    .padding(.bottom, 12)
+
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(TaskFilter.allCases, id: \.self) { f in
@@ -225,14 +229,18 @@ struct TasksView: View {
     }
 
     var emptyState: some View {
-        VStack(spacing: 12) {
-            Text("✨").font(.system(size: 48))
-            Text("All clear!")
+        let doneToday = store.dayProgress.done
+        return VStack(spacing: 12) {
+            if doneToday > 0 { ArtBadge.celebrate() } else { ArtBadge.fresh() }
+            Text(doneToday > 0 ? "All clear. Nice work." : "A clean slate")
                 .font(.headline.bold())
                 .foregroundColor(C.text)
-            Text("Tap + to add your first task")
+            Text(doneToday > 0
+                 ? "You finished \(doneToday) today. Tap + when you're ready for more."
+                 : "Tap + to add your first task")
                 .font(.callout)
                 .foregroundColor(C.muted)
+                .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 60)
