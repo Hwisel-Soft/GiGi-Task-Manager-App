@@ -84,6 +84,7 @@ struct ProgressCard: View {
         if p.isComplete { return streak > 1 ? "\(streak)-day streak. Well earned." : "Well earned." }
         if p.total == 0 {
             let n = store.unscheduledTasks.count
+            if n == 1 { return "Book a time for your open task." }
             return n == 0 ? "Add something worth doing." : "Book time for one of your \(n) open tasks."
         }
         if streak > 0 && p.done == 0 { return "Finish one to keep your \(streak)-day streak." }

@@ -3,6 +3,7 @@ import Speech
 
 struct DictationButton: View {
     @Binding var text: String
+    var label: LocalizedStringKey = "Dictate notes"
     @Environment(AppStore.self) var store
 
     @State private var speech = SpeechRecognizer()
@@ -32,7 +33,7 @@ struct DictationButton: View {
             }
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(speech.isRecording ? "Stop dictation" : "Dictate notes")
+        .accessibilityLabel(speech.isRecording ? "Stop dictation" : label)
         .onChange(of: speech.transcript) { _, transcript in
             guard speech.isRecording else { return }
             text = baseText.isEmpty ? transcript : baseText + " " + transcript

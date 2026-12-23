@@ -38,11 +38,13 @@ extension AppStore {
 
     /// Consecutive days with at least one completion. Today stays open until the day ends,
     /// and one missed day in any seven is forgiven (a rest day).
-    var streakDays: Int {
+    var streakDays: Int { streakDays(asOf: Date()) }
+
+    func streakDays(asOf date: Date) -> Int {
         let fmt = ISO8601DateFormatter.localDate()
         let cal = Calendar.current
         let doneDays = Set(completedTasks.compactMap { $0.completedDateLabel })
-        var day = cal.startOfDay(for: Date())
+        var day = cal.startOfDay(for: date)
         if !doneDays.contains(fmt.string(from: day)) {
             day = cal.date(byAdding: .day, value: -1, to: day) ?? day
         }

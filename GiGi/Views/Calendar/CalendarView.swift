@@ -4,54 +4,31 @@ struct CalendarView: View {
     @Environment(AppStore.self) var store
     private var C: GColors { store.C }
 
-    @State private var weekOffset: Int = 0
+    /// Pages in the carousel: a year back, two years ahead.
+    @State private var days = Array((CalDay.today - 365)...(CalDay.today + 730))
 
-    private var startOfViewedWeek: Date {
-        let cal = Calendar.current
-        let today = Date()
-        let weekday = cal.component(.weekday, from: today) - 1
-        let sun = cal.date(byAdding: .day, value: -weekday, to: cal.startOfDay(for: today))!
-        return cal.date(byAdding: .weekOfYear, value: weekOffset, to: sun)!
-    }
+    private static let monthFmt: DateFormatter = { let f = DateFormatter(); f.dateFormat = "MMMM yyyy"; return f }()
+    private static let rangeFmt: DateFormatter = { let f = DateFormatter(); f.dateFormat = "MMM d"; return f }()
 
-    private var weekDays: [(abbr: String, date: Int)] {
-        let cal = Calendar.current
-        return (0..<7).map { offset in
-            let d = cal.date(byAdding: .day, value: offset, to: startOfViewedWeek)!
-            return (DateFormatter().shortWeekdaySymbols[offset], cal.component(.day, from: d))
-        }
-    }
-
-    private var monthLabel: String {
-        let f = DateFormatter(); f.dateFormat = "MMMM yyyy"
-        return f.string(from: startOfViewedWeek)
-    }
+    private var weekStart: Int { CalDay.startOfWeek(store.calDay) }
 
     private var weekRangeLabel: String {
-        let sat = Calendar.current.date(byAdding: .day, value: 6, to: startOfViewedWeek)!
-        let f = DateFormatter(); f.dateFormat = "MMM d"
-        return "\(f.string(from: startOfViewedWeek)) – \(f.string(from: sat))"
+        let f = Self.rangeFmt
+        return "\(f.string(from: CalDay.date(weekStart))) – \(f.string(from: CalDay.date(weekStart + 6)))"
     }
 
-    private var selectedDayISO: String {
-        let d = Calendar.current.date(byAdding: .day, value: store.calSelDay, to: startOfViewedWeek)!
-        let f = ISO8601DateFormatter.localDate(); f.formatOptions = [.withFullDate]
-        return f.string(from: d)
-    }
-
-    private var tasksForSelectedDay: [GTask] {
-        let dateStr = selectedDayISO
+    private func tasks(on day: Int) -> [GTask] {
+        let iso = CalDay.iso(day)
         return store.scheduledTasks.filter { t in
-            if let bd = t.bookedDate { return bd == dateStr }
-            let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
-            return dateStr == isoFmt.string(from: Date())
+            if let bd = t.bookedDate { return bd == iso }
+            return day == CalDay.today
         }
     }
 
-    private var completedForSelectedDay: [GTask] {
-        let dateStr = selectedDayISO
+    private func completed(on day: Int) -> [GTask] {
+        let iso = CalDay.iso(day)
         return store.completedTasks
-            .filter { $0.completedDateLabel == dateStr }
+            .filter { $0.completedDateLabel == iso }
             .sorted {
                 if $0.startTime == nil { return false }
                 if $1.startTime == nil { return true }
@@ -59,49 +36,47 @@ struct CalendarView: View {
             }
     }
 
-    private var lapsedForSelectedDay: [GTask] {
-        let dateStr = selectedDayISO
-        return store.lapsedTasks.filter { $0.bookedDate == dateStr }
+    private func lapsed(on day: Int) -> [GTask] {
+        let iso = CalDay.iso(day)
+        return store.lapsedTasks.filter { $0.bookedDate == iso }
     }
 
-    private var overdueWaitingForSelectedDay: [GTask] {
-        let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
-        let todayStr = isoFmt.string(from: Date())
-        guard selectedDayISO == todayStr else { return [] }
+    private func overdueWaiting(on day: Int) -> [GTask] {
+        guard day == CalDay.today else { return [] }
         return store.waitingTasks.filter { store.isFollowUpDue($0) }
     }
 
-    private var totalPlannedForSelectedDay: Int {
-        let dateStr = selectedDayISO
-        let booked = tasksForSelectedDay.count
-        let lapsed = store.lapsedTasks.filter { $0.bookedDate == dateStr }.count
-        let completed = store.completedTasks.filter { $0.completedDateLabel == dateStr }.count
-        return booked + lapsed + completed + overdueWaitingForSelectedDay.count
-    }
-
-    private func shiftDay(_ delta: Int) {
-        let next = store.calSelDay + delta
-        withAnimation(.easeInOut(duration: 0.2)) {
-            if next > 6 {
-                weekOffset += 1
-                store.calSelDay = 0
-            } else if next < 0 {
-                weekOffset -= 1
-                store.calSelDay = 6
-            } else {
-                store.calSelDay = next
-            }
+    private func go(to day: Int) {
+        let day = min(max(day, days.first!), days.last!)
+        guard day != store.calDay else { return }
+        // Slide to a neighbouring day; jump further than that, rather than scrolling through every page.
+        if abs(day - store.calDay) == 1 {
+            withAnimation(.easeInOut(duration: 0.25)) { store.calDay = day }
+        } else {
+            store.calDay = day
         }
     }
 
-    private var daySwipe: some Gesture {
+    private var weekSwipe: some Gesture {
+        DragGesture(minimumDistance: 20)
+            .onEnded { v in
+                let w = v.translation.width
+                guard abs(w) > 50, abs(w) > abs(v.translation.height) * 1.5 else { return }
+                go(to: store.calDay + (w < 0 ? 7 : -7))
+            }
+    }
+
+    #if os(macOS)
+    // A mouse can't drag a ScrollView, so keep click-and-drag working on the Mac.
+    private var mouseDaySwipe: some Gesture {
         DragGesture(minimumDistance: 30)
             .onEnded { v in
                 let w = v.translation.width
                 guard abs(w) > 60, abs(w) > abs(v.translation.height) * 1.5 else { return }
-                shiftDay(w < 0 ? 1 : -1)
+                go(to: store.calDay + (w < 0 ? 1 : -1))
             }
     }
+    #endif
 
     private var colorfulBgs: [Color] {
         [C.card, C.primaryLight, C.pinkLight, C.greenLight, C.medLight, C.purpleLight]
@@ -112,11 +87,21 @@ struct CalendarView: View {
             VStack(spacing: 0) {
                 // Header
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(monthLabel)
-                        .font(.footnote)
-                        .foregroundColor(C.muted)
+                    HStack {
+                        Text(Self.monthFmt.string(from: CalDay.date(weekStart)))
+                            .font(.footnote)
+                            .foregroundColor(C.muted)
+                        Spacer()
+                        Button("Today") { go(to: CalDay.today) }
+                            .buttonStyle(.plain)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundColor(C.primary)
+                            .opacity(store.calDay == CalDay.today ? 0 : 1)
+                            .disabled(store.calDay == CalDay.today)
+                            .accessibilityHidden(store.calDay == CalDay.today)
+                    }
                     HStack(spacing: 0) {
-                        Button { weekOffset -= 1 } label: {
+                        Button { go(to: store.calDay - 7) } label: {
                             Image(systemName: "chevron.left")
                                 .font(.callout.weight(.semibold))
                                 .foregroundColor(C.primary)
@@ -124,23 +109,13 @@ struct CalendarView: View {
                         }
                         .buttonStyle(.plain)
 
-                        VStack(spacing: 2) {
-                            Text(weekRangeLabel)
-                                .font(.title.weight(.heavy))
-                                .foregroundColor(C.text)
-                                .tracking(-0.5)
-                            if weekOffset != 0 {
-                                Button("Today") {
-                                    weekOffset = 0
-                                    store.calSelDay = Calendar.current.component(.weekday, from: Date()) - 1
-                                }
-                                .font(.caption.weight(.semibold))
-                                .foregroundColor(C.primary)
-                            }
-                        }
-                        .frame(maxWidth: .infinity)
+                        Text(weekRangeLabel)
+                            .font(.title.weight(.heavy))
+                            .foregroundColor(C.text)
+                            .tracking(-0.5)
+                            .frame(maxWidth: .infinity)
 
-                        Button { weekOffset += 1 } label: {
+                        Button { go(to: store.calDay + 7) } label: {
                             Image(systemName: "chevron.right")
                                 .font(.callout.weight(.semibold))
                                 .foregroundColor(C.primary)
@@ -151,19 +126,19 @@ struct CalendarView: View {
 
                     // Week strip
                     HStack(spacing: 0) {
-                        ForEach(Array(weekDays.enumerated()), id: \.offset) { i, day in
-                            Button { store.calSelDay = i } label: {
+                        ForEach(weekStart..<(weekStart + 7), id: \.self) { day in
+                            Button { go(to: day) } label: {
                                 VStack(spacing: 4) {
-                                    Text(String(day.abbr.prefix(1)).uppercased())
+                                    Text(String(Self.monthFmt.shortWeekdaySymbols[CalDay.weekday(day)].prefix(1)).uppercased())
                                         .font(.caption2.weight(.semibold))
                                         .foregroundColor(.white.opacity(0.7))
                                     ZStack {
-                                        if store.calSelDay == i {
+                                        if store.calDay == day {
                                             Circle().fill(Color.white).frame(width: 32, height: 32)
                                         }
-                                        Text("\(day.date)")
+                                        Text("\(Calendar.current.component(.day, from: CalDay.date(day)))")
                                             .font(.callout.bold())
-                                            .foregroundColor(store.calSelDay == i ? C.primary : .white)
+                                            .foregroundColor(store.calDay == day ? C.primary : .white)
                                     }
                                     .frame(width: 32, height: 32)
                                 }
@@ -185,61 +160,28 @@ struct CalendarView: View {
                 .padding(.top, 18)
                 .padding(.bottom, 16)
                 .background(C.card)
+                .highPriorityGesture(weekSwipe)
 
-                // Motivational line
-                Text(motivationalText)
-                    .font(.footnote.weight(.semibold))
-                    .foregroundColor(C.primary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 12)
-                    .background(C.bg)
-
-                // Task list for selected day
-                ScrollView {
-                    if tasksForSelectedDay.isEmpty && completedForSelectedDay.isEmpty && lapsedForSelectedDay.isEmpty && overdueWaitingForSelectedDay.isEmpty {
-                        VStack(spacing: 12) {
-                            ArtBadge.forWeekday(store.calSelDay)
-                            Text(dayEmptyTitle)
-                                .font(.headline.bold())
-                                .foregroundColor(C.text)
-                            Text("Tap + to schedule something.")
-                                .font(.callout)
-                                .foregroundColor(C.muted)
+                // One page per day; the pages follow the finger and snap into place.
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: 0) {
+                        ForEach(days, id: \.self) { day in
+                            dayPage(day)
+                                .containerRelativeFrame([.horizontal, .vertical])
                         }
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 60)
-                    } else {
-                        VStack(spacing: 10) {
-                            ForEach(Array(tasksForSelectedDay.enumerated()), id: \.element.id) { idx, task in
-                                calTaskCard(task, bgIndex: idx % colorfulBgs.count)
-                                    .onTapGesture { store.openTask(task.id) }
-                            }
-                            ForEach(Array(lapsedForSelectedDay.enumerated()), id: \.element.id) { idx, task in
-                                calTaskCard(task, bgIndex: idx % colorfulBgs.count, lapsed: true)
-                                    .onTapGesture { store.openTask(task.id) }
-                            }
-                            ForEach(Array(overdueWaitingForSelectedDay.enumerated()), id: \.element.id) { idx, task in
-                                calTaskCard(task, bgIndex: idx % colorfulBgs.count, waiting: true)
-                                    .onTapGesture { store.openTask(task.id) }
-                            }
-                            ForEach(Array(completedForSelectedDay.enumerated()), id: \.element.id) { idx, task in
-                                calTaskCard(task, bgIndex: idx % colorfulBgs.count, completed: true)
-                                    .onTapGesture { store.openTask(task.id) }
-                            }
-                        }
-                        .padding(.horizontal, 24)
-                        .padding(.vertical, 16)
                     }
+                    .scrollTargetLayout()
                 }
+                .scrollTargetBehavior(.paging)
+                .scrollPosition(id: Binding(get: { store.calDay }, set: { if let d = $0 { store.calDay = d } }))
+                .scrollIndicators(.hidden)
+                #if os(macOS)
+                .simultaneousGesture(mouseDaySwipe)
+                #endif
                 .padding(.bottom, store.calDrawerOpen ? 352 : 92)
             }
-            .simultaneousGesture(daySwipe)
             .background(C.bg)
             .hideNavigationBar()
-            .onAppear {
-                weekOffset = 0
-            }
 
             // Unscheduled Drawer
             UnscheduledDrawer()
@@ -247,9 +189,7 @@ struct CalendarView: View {
 
             // FAB
             Button {
-                let selectedDate = Calendar.current.date(
-                    byAdding: .day, value: store.calSelDay, to: startOfViewedWeek)!
-                store.pendingBookDate = Calendar.current.startOfDay(for: selectedDate)
+                store.pendingBookDate = CalDay.date(store.calDay)
                 store.calendarAddMode = true
                 store.openAddTask()
             } label: {
@@ -270,6 +210,60 @@ struct CalendarView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             .padding(.bottom, store.calDrawerOpen ? 368 : 108)
             .padding(.trailing, 20)
+        }
+    }
+
+    @ViewBuilder
+    private func dayPage(_ day: Int) -> some View {
+        let booked = tasks(on: day)
+        let late = lapsed(on: day)
+        let waiting = overdueWaiting(on: day)
+        let done = completed(on: day)
+        let count = booked.count + late.count + waiting.count + done.count
+        VStack(spacing: 0) {
+            Text(motivationalText(weekday: CalDay.weekday(day), count: count))
+                .font(.footnote.weight(.semibold))
+                .foregroundColor(C.primary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 12)
+
+            ScrollView {
+                if count == 0 {
+                    VStack(spacing: 12) {
+                        ArtBadge.forWeekday(CalDay.weekday(day))
+                        Text(dayEmptyTitle(weekday: CalDay.weekday(day)))
+                            .font(.headline.bold())
+                            .foregroundColor(C.text)
+                        Text("Tap + to schedule something.")
+                            .font(.callout)
+                            .foregroundColor(C.muted)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 60)
+                } else {
+                    VStack(spacing: 10) {
+                        ForEach(Array(booked.enumerated()), id: \.element.id) { idx, task in
+                            calTaskCard(task, bgIndex: idx % colorfulBgs.count)
+                                .onTapGesture { store.openTask(task.id) }
+                        }
+                        ForEach(Array(late.enumerated()), id: \.element.id) { idx, task in
+                            calTaskCard(task, bgIndex: idx % colorfulBgs.count, lapsed: true)
+                                .onTapGesture { store.openTask(task.id) }
+                        }
+                        ForEach(Array(waiting.enumerated()), id: \.element.id) { idx, task in
+                            calTaskCard(task, bgIndex: idx % colorfulBgs.count, waiting: true)
+                                .onTapGesture { store.openTask(task.id) }
+                        }
+                        ForEach(Array(done.enumerated()), id: \.element.id) { idx, task in
+                            calTaskCard(task, bgIndex: idx % colorfulBgs.count, completed: true)
+                                .onTapGesture { store.openTask(task.id) }
+                        }
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 16)
+                }
+            }
         }
     }
 
@@ -337,9 +331,7 @@ struct CalendarView: View {
         .shadow(color: .black.opacity(0.05), radius: 5, x: 0, y: 2)
     }
 
-    var motivationalText: String {
-        let count = totalPlannedForSelectedDay
-        let day = store.calSelDay // 0=Sun … 6=Sat
+    func motivationalText(weekday day: Int, count: Int) -> String { // 0=Sun … 6=Sat
         let bucket = min(count, 3) // 0, 1, 2, 3+
         let table: [[String]] = [
             // Sun
@@ -381,8 +373,8 @@ struct CalendarView: View {
         return table[day][bucket]
     }
 
-    var dayEmptyTitle: String {
-        ["Clean slate!", "Wide open.", "Free as a bird.", "Nothing yet.", "All yours.", "Empty canvas.", "Open schedule."][store.calSelDay % 7]
+    func dayEmptyTitle(weekday: Int) -> String {
+        ["Clean slate!", "Wide open.", "Free as a bird.", "Nothing yet.", "All yours.", "Empty canvas.", "Open schedule."][weekday]
     }
 }
 

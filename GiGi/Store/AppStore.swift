@@ -120,6 +120,7 @@ final class AppStore {
     var weeklyHour: Int     // 0-23
     var weeklyMinute: Int   // 0-59
     var colorfulCards: Bool
+    var widgetShowsNames: Bool   // this device only, not synced
     var calSync: Bool
     var defaultDuration: String
     var defaultPriority: Priority
@@ -148,10 +149,13 @@ final class AppStore {
     var catForm: CatForm = CatForm()
     var editingCategoryId: Int? = nil
 
+    // MARK: Getting Started
+    var showWelcome: Bool
+
     // MARK: Calendar
     var calendarAddMode: Bool = false
     var pendingBookDate: Date? = nil
-    var calSelDay: Int
+    var calDay: Int = CalDay.today   // see CalDay
     var calDrawerOpen: Bool = false
 
     // MARK: History
@@ -184,14 +188,20 @@ final class AppStore {
            let v = try? decoder.decode([GTask].self, from: d) {
             tasks = v
         } else {
-            tasks = AppStore.sampleTasks
+            // New install. Another device's tasks may still be on their way from iCloud, so number new
+            // tasks from the clock: a merge keeps iCloud's copy when two tasks share an ID.
+            tasks = []
+            ud.set(Date().timeIntervalSince1970, forKey: "gigi.installedAt")
+            ud.set(true, forKey: "gigi.needsWelcome")
+            ud.set(max(ud.integer(forKey: "gigi.nextId"), Int(Date().timeIntervalSince1970)), forKey: "gigi.nextId")
         }
+        showWelcome = ud.bool(forKey: "gigi.needsWelcome")
 
         if let d = ud.data(forKey: "gigi.categories"),
            let v = try? decoder.decode([GCategory].self, from: d) {
             categories = v
         } else {
-            categories = AppStore.sampleCategories
+            categories = AppStore.starterCategories
         }
 
         darkMode = ud.bool(forKey: "gigi.darkMode")
@@ -204,6 +214,7 @@ final class AppStore {
         weeklyHour = ud.object(forKey: "gigi.weeklyHour") as? Int ?? 18
         weeklyMinute = ud.object(forKey: "gigi.weeklyMinute") as? Int ?? 0
         colorfulCards = ud.object(forKey: "gigi.colorfulCards") as? Bool ?? true
+        widgetShowsNames = ud.object(forKey: "gigi.widgetShowsNames") as? Bool ?? true
         calSync = ud.object(forKey: "gigi.calSync") as? Bool ?? true
         defaultDuration = ud.string(forKey: "gigi.defaultDuration") ?? "30m"
         defaultPriority = Priority(rawValue: ud.string(forKey: "gigi.defaultPriority") ?? "") ?? .medium
@@ -211,7 +222,6 @@ final class AppStore {
         defaultCategory = ud.string(forKey: "gigi.defaultCategory") ?? ""
         nextId = max(11, ud.integer(forKey: "gigi.nextId"))
         nextCatId = max(6, ud.integer(forKey: "gigi.nextCatId"))
-        calSelDay = Calendar.current.component(.weekday, from: Date()) - 1
         setupKVStoreSync()
         AppStore.instance = self
         CFNotificationCenterAddObserver(
@@ -272,6 +282,7 @@ final class AppStore {
         ud.set(weeklyHour, forKey: "gigi.weeklyHour")
         ud.set(weeklyMinute, forKey: "gigi.weeklyMinute")
         ud.set(colorfulCards, forKey: "gigi.colorfulCards")
+        ud.set(widgetShowsNames, forKey: "gigi.widgetShowsNames")
         ud.set(calSync, forKey: "gigi.calSync")
         ud.set(defaultDuration, forKey: "gigi.defaultDuration")
         ud.set(defaultPriority.rawValue, forKey: "gigi.defaultPriority")
@@ -279,6 +290,7 @@ final class AppStore {
         ud.set(defaultCategory, forKey: "gigi.defaultCategory")
         ud.set(nextId, forKey: "gigi.nextId")
         ud.set(nextCatId, forKey: "gigi.nextCatId")
+        updateWidget()
         // Debounce badge update, notification scheduling, and iCloud push —
         // these are expensive and don't need to block each user interaction.
         saveSideEffectsTask?.cancel()
@@ -288,6 +300,7 @@ final class AppStore {
             scheduleMorningNotification()
             scheduleWeeklyStatsNotification()
             pushToKVStore()
+            GiGiShortcuts.updateAppShortcutParameters()
         }
     }
 
@@ -301,6 +314,78 @@ final class AppStore {
               let decoded = try? JSONDecoder().decode([GTask].self, from: d) else { return }
         tasks = decoded
         nextId = max(nextId, ud.integer(forKey: "gigi.nextId"))
+        updateWidget()
+    }
+
+    // MARK: Getting Started
+
+    func finishWelcome(firstTask: String?) {
+        if let firstTask { quickAdd(title: firstTask) }
+        sharedDefaults.set(false, forKey: "gigi.needsWelcome")
+        selectedTab = .tasks
+        withAnimation { showWelcome = false }
+    }
+
+    // MARK: Siri & Shortcuts
+
+    /// The running store, or a fresh one if the system launched us only to run an intent.
+    static func forIntent() -> AppStore {
+        guard let store = instance else {
+            let store = AppStore()
+            intentStore = store
+            return store
+        }
+        mergeKVStoreIntoDefaults()
+        store.reloadTasksFromUserDefaults()
+        store.autoUpdateAges()
+        return store
+    }
+    private static var intentStore: AppStore?
+
+    /// The system can suspend us as soon as an intent returns, so don't wait for save()'s debounce.
+    /// iCloud is only written if it already holds tasks: its copy wins on the next launch, which would
+    /// undo a task completed by voice. If it holds none yet, pushing could replace tasks that another
+    /// device has and this one hasn't received.
+    func finishIntent() {
+        saveSideEffectsTask?.cancel()
+        updateBadge()
+        scheduleMorningNotification()
+        scheduleWeeklyStatsNotification()
+        if NSUbiquitousKeyValueStore.default.object(forKey: "gigi.tasks") != nil { pushToKVStore() }
+    }
+
+    @discardableResult
+    func quickAdd(title: String) -> GTask {
+        let task = GTask(
+            id: nextId, title: title, priority: defaultPriority, state: .unscheduled, age: 0,
+            category: defaultCategory, notes: "", waitingDays: 0, duration: defaultDuration,
+            createdDate: CalDay.iso(CalDay.today)
+        )
+        tasks.append(task)
+        nextId += 1
+        save()
+        return task
+    }
+
+    /// Books a task at the next quarter hour from `date`. Returns the start time and any clash,
+    /// or nil if the time has passed.
+    func schedule(_ id: Int, at date: Date) -> (start: Date, conflict: GTask?)? {
+        let quarter: TimeInterval = 15 * 60
+        let start = Date(timeIntervalSinceReferenceDate:
+            (date.timeIntervalSinceReferenceDate / quarter).rounded(.up) * quarter)
+        guard start > Date(), let task = tasks.first(where: { $0.id == id }) else { return nil }
+        let cal = Calendar.current
+        let draft = bookForm
+        defer { bookForm = draft }
+        var form = BookForm(duration: task.duration ?? defaultDuration)
+        form.date = cal.startOfDay(for: start)
+        form.hour24 = cal.component(.hour, from: start)
+        form.minute = cal.component(.minute, from: start)
+        bookForm = form
+        let conflict = conflictingTask(hour: form.hour, minute: form.minute, period: form.period,
+                                       duration: form.duration, excludeId: id)
+        bookTask(id)
+        return (start, conflict)
     }
 
     // MARK: iCloud Key-Value Sync
@@ -324,7 +409,7 @@ final class AppStore {
         let kvNextId = Int(kvs.longLong(forKey: "gigi.nextId"))
 
         // Tasks: iCloud wins for shared task IDs; preserve local-only real tasks (ID >= 11).
-        // IDs 1-10 are sample tasks and are never merged from local into iCloud data.
+        // IDs 1-10 are the sample tasks older versions started with, and are never merged from local into iCloud data.
         // This lets completions/edits sync while keeping tasks added via Siri offline.
         if kvs.object(forKey: "gigi.tasks") != nil {
             let icloudTasks = kvs.data(forKey: "gigi.tasks")
@@ -371,6 +456,12 @@ final class AppStore {
         guard nextId > 11 else { return }
         let kvs = NSUbiquitousKeyValueStore.default
         let ud = sharedDefaults
+        // iCloud looks empty. On a new install that may only mean it hasn't arrived yet, and pushing now
+        // could replace everything the user has on their other devices. Give it time first.
+        if kvs.object(forKey: "gigi.tasks") == nil {
+            let age = Date().timeIntervalSince1970 - ud.double(forKey: "gigi.installedAt")
+            guard !tasks.isEmpty, age > 600 else { return }
+        }
         if let d = ud.data(forKey: "gigi.tasks") { kvs.set(d, forKey: "gigi.tasks") }
         if let d = ud.data(forKey: "gigi.categories") { kvs.set(d, forKey: "gigi.categories") }
         kvs.set(ud.bool(forKey: "gigi.darkMode"), forKey: "gigi.darkMode")
@@ -437,6 +528,7 @@ final class AppStore {
         defaultCategory = ud.string(forKey: "gigi.defaultCategory") ?? ""
         nextId = max(nextId, ud.integer(forKey: "gigi.nextId"))
         nextCatId = max(nextCatId, ud.integer(forKey: "gigi.nextCatId"))
+        updateWidget()
     }
 
     func autoUpdateAges() {
@@ -1182,21 +1274,8 @@ final class AppStore {
         }
     }
 
-    // MARK: Sample Data
-    static let sampleTasks: [GTask] = [
-        GTask(id:1,title:"Prepare Q3 Report",priority:.high,state:.unscheduled,age:3,category:"Work",notes:"",motivation:nil,deadline:nil,startTime:nil,endTime:nil,period:nil,waitingOn:nil,waitingNote:nil,followUpDate:nil,waitingDays:0,completedTime:nil,completedDateLabel:nil,deletedDateLabel:nil,duration:"1h",createdDate:nil),
-        GTask(id:2,title:"Team Standup Prep",priority:.medium,state:.booked,age:0,category:"Meetings",notes:"Review blockers and progress updates",motivation:nil,deadline:nil,startTime:"9:00",endTime:"9:30",period:"AM",waitingOn:nil,waitingNote:nil,followUpDate:nil,waitingDays:0,completedTime:nil,completedDateLabel:nil,deletedDateLabel:nil,duration:"30m",createdDate:nil),
-        GTask(id:3,title:"Review Design Mockups",priority:.medium,state:.unscheduled,age:1,category:"Design",notes:"",motivation:nil,deadline:nil,startTime:nil,endTime:nil,period:nil,waitingOn:nil,waitingNote:nil,followUpDate:nil,waitingDays:0,completedTime:nil,completedDateLabel:nil,deletedDateLabel:nil,duration:"30m",createdDate:nil),
-        GTask(id:4,title:"Update Client Proposal",priority:.high,state:.unscheduled,age:0,category:"Client",notes:"Focus on the pricing section",motivation:nil,deadline:"2026-08-29",startTime:nil,endTime:nil,period:nil,waitingOn:nil,waitingNote:nil,followUpDate:nil,waitingDays:0,completedTime:nil,completedDateLabel:nil,deletedDateLabel:nil,duration:"1h",createdDate:nil),
-        GTask(id:5,title:"Code Review PR #42",priority:.low,state:.booked,age:0,category:"Dev",notes:"",motivation:nil,deadline:nil,startTime:"2:00",endTime:"3:00",period:"PM",waitingOn:nil,waitingNote:nil,followUpDate:nil,waitingDays:0,completedTime:nil,completedDateLabel:nil,deletedDateLabel:nil,duration:"1h",createdDate:nil),
-        GTask(id:6,title:"Follow up with Sarah",priority:.high,state:.waiting,age:0,category:"Client",notes:"",motivation:nil,deadline:nil,startTime:nil,endTime:nil,period:nil,waitingOn:"Sarah",waitingNote:"Contract approval",followUpDate:"2026-08-28",waitingDays:2,completedTime:nil,completedDateLabel:nil,deletedDateLabel:nil,duration:"30m",createdDate:nil),
-        GTask(id:7,title:"Get vendor quote",priority:.medium,state:.waiting,age:0,category:"Work",notes:"",motivation:nil,deadline:nil,startTime:nil,endTime:nil,period:nil,waitingOn:"Vendor Co.",waitingNote:"Q4 pricing sheet",followUpDate:nil,waitingDays:5,completedTime:nil,completedDateLabel:nil,deletedDateLabel:nil,duration:"15m",createdDate:nil),
-        GTask(id:8,title:"Fix login bug",priority:.high,state:.completed,age:0,category:"Dev",notes:"",motivation:nil,deadline:nil,startTime:nil,endTime:nil,period:nil,waitingOn:nil,waitingNote:nil,followUpDate:nil,waitingDays:0,completedTime:"10:30 AM",completedDateLabel:"Today",deletedDateLabel:nil,duration:"1h",createdDate:nil),
-        GTask(id:9,title:"Update documentation",priority:.medium,state:.completed,age:1,category:"Dev",notes:"",motivation:nil,deadline:nil,startTime:nil,endTime:nil,period:nil,waitingOn:nil,waitingNote:nil,followUpDate:nil,waitingDays:0,completedTime:"3:15 PM",completedDateLabel:"Yesterday",deletedDateLabel:nil,duration:"30m",createdDate:nil),
-        GTask(id:10,title:"Write blog post draft",priority:.low,state:.deleted,age:2,category:"Marketing",notes:"",motivation:nil,deadline:nil,startTime:nil,endTime:nil,period:nil,waitingOn:nil,waitingNote:nil,followUpDate:nil,waitingDays:0,completedTime:nil,completedDateLabel:nil,deletedDateLabel:"Yesterday",duration:"2h",createdDate:nil),
-    ]
-
-    static let sampleCategories: [GCategory] = [
+    // MARK: Starter categories
+    static let starterCategories: [GCategory] = [
         GCategory(id:1,name:"Work",color:"#3D5AFE"),
         GCategory(id:2,name:"Design",color:"#4CAF50"),
         GCategory(id:3,name:"Dev",color:"#FF9800"),

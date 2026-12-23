@@ -42,8 +42,19 @@ struct RootView: View {
         @Bindable var store = store
         @Bindable var subStore = subStore
         ZStack(alignment: .bottom) {
+            #if os(iOS)
+            if store.showWelcome {
+                WelcomeView().transition(.opacity)
+            } else {
+                MainTabView()
+            }
+            #else
             MainTabView()
+            #endif
         }
+        #if os(macOS)
+        .sheet(isPresented: $store.showWelcome) { WelcomeView().interactiveDismissDisabled() }
+        #endif
         .sheet(isPresented: $store.showAddTask) { AddTaskSheet() }
         .sheet(isPresented: $store.showBookTime) { BookTimeSheet() }
         .sheet(isPresented: $store.showWaitingSheet) { WaitingSheet() }
@@ -101,7 +112,9 @@ struct RootView: View {
             }
         }
         .task {
-            await store.requestBadgePermissionIfNeeded()
+            GiGiShortcuts.updateAppShortcutParameters()
+            // New users are asked from Getting Started, once they know what the reminders are for.
+            if !store.showWelcome { await store.requestBadgePermissionIfNeeded() }
         }
     }
 }

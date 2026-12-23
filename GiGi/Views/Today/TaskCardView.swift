@@ -8,7 +8,6 @@ struct TaskCardView: View {
 
     @State private var offset: CGFloat = 0
     @State private var isOpen = false
-    @State private var dragIsHorizontal: Bool? = nil
     private let openWidth: CGFloat = 204
 
     private var C: GColors { store.C }
@@ -39,7 +38,11 @@ struct TaskCardView: View {
             cardFace
                 .offset(x: offset)
                 .animation(.interpolatingSpring(stiffness: 300, damping: 30), value: offset)
-                .simultaneousGesture(dragGesture)
+                .horizontalPan { x in
+                    offset = max(-openWidth, min(0, (isOpen ? -openWidth : 0) + x))
+                } onEnded: { x in
+                    if x < -30 { open() } else { close() }
+                }
                 .onTapGesture {
                     if isOpen { close() } else { store.openTask(task.id) }
                 }
@@ -238,28 +241,6 @@ struct TaskCardView: View {
         if store.isLapsed(task) { parts.append("Lapsed") }
         if !task.category.isEmpty { parts.append(task.category) }
         return parts.joined(separator: ", ")
-    }
-
-    var dragGesture: some Gesture {
-        DragGesture(minimumDistance: 10, coordinateSpace: .local)
-            .onChanged { v in
-                if dragIsHorizontal == nil {
-                    dragIsHorizontal = abs(v.translation.width) > abs(v.translation.height)
-                }
-                guard dragIsHorizontal == true else { return }
-                let base: CGFloat = isOpen ? -openWidth : 0
-                offset = max(-openWidth, min(0, base + v.translation.width))
-            }
-            .onEnded { v in
-                defer { dragIsHorizontal = nil }
-                guard dragIsHorizontal == true else {
-                    withAnimation(.interpolatingSpring(stiffness: 300, damping: 30)) {
-                        offset = isOpen ? -openWidth : 0
-                    }
-                    return
-                }
-                if v.translation.width < -30 { open() } else { close() }
-            }
     }
 
     func open() {

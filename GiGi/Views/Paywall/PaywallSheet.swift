@@ -170,6 +170,13 @@ struct PaywallSheet: View {
             }
             .buttonStyle(.plain)
 
+            HStack(spacing: 20) {
+                Link("Privacy Policy", destination: GiGiLinks.privacy)
+                Link("Terms of Service", destination: GiGiLinks.terms)
+            }
+            .font(.footnote)
+            .tint(C.primary)
+
             Text("Subscriptions auto-renew unless cancelled. Cancel any time in Settings → Apple ID.")
                 .font(.caption2)
                 .foregroundColor(C.muted)

@@ -11,18 +11,26 @@ targets:
     platform: iOS
     dependencies:
       - sdk: StoreKit.framework
+      - target: GiGiWidget
     sources:
       - path: GiGi
     info:
       path: Generated-Info.plist
       properties:
         CFBundleShortVersionString: "1.0.2"
-        CFBundleVersion: "43"
-        UILaunchScreen: {}
+        CFBundleVersion: "44"
+        INAlternativeAppNames:
+          - INAlternativeAppName: Gigi
+            INAlternativeAppNamePronunciationHint: jee jee
+          - INAlternativeAppName: Gigi Tasks
+            INAlternativeAppNamePronunciationHint: jee jee tasks
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+          UIImageName: LaunchLogo
         UIStatusBarStyle: UIStatusBarStyleDefault
-        NSCalendarsFullAccessUsageDescription: "GiGi adds your booked tasks to your calendar so you can see them alongside other events."
+        NSCalendarsFullAccessUsageDescription: "GiGi adds your booked tasks to your calendar and checks your other events so it can warn you about clashes."
         NSMicrophoneUsageDescription: "GiGi uses the microphone to let you dictate tasks by voice."
-        NSSpeechRecognitionUsageDescription: "GiGi uses speech recognition to transcribe your voice into task titles."
+        NSSpeechRecognitionUsageDescription: "GiGi uses speech recognition to transcribe your voice into task titles and notes."
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
     settings:
@@ -41,6 +49,36 @@ targets:
         Release:
           CODE_SIGN_STYLE: Automatic
 
+  # iOS Lock Screen and Home Screen widget. Its version and build must match the GiGi target.
+  GiGiWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: GiGiWidget
+      - path: GiGi/Store/WidgetSnapshot.swift
+      - path: GiGi/Models/GTask.swift
+      - path: GiGi/Design/DesignTokens.swift
+      - path: GiGi/Views/Components/ArtKit.swift
+      - path: GiGi/Localizable.xcstrings
+    info:
+      path: Generated-Widget-Info.plist
+      properties:
+        CFBundleDisplayName: GiGi
+        CFBundleShortVersionString: "1.0.2"
+        CFBundleVersion: "44"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.johnnassar.GiGi.Widget
+        SWIFT_VERSION: "5.9"
+        TARGETED_DEVICE_FAMILY: "1"
+        DEVELOPMENT_TEAM: 4K75SW3E4S
+        SWIFT_STRICT_CONCURRENCY: minimal
+        SKIP_INSTALL: YES
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: GiGiWidget/GiGiWidget.entitlements
+
   GiGiMac:
     type: application
     platform: macOS
@@ -54,10 +92,15 @@ targets:
       properties:
         CFBundleShortVersionString: "1.0"
         CFBundleVersion: "13"
+        INAlternativeAppNames:
+          - INAlternativeAppName: Gigi
+            INAlternativeAppNamePronunciationHint: jee jee
+          - INAlternativeAppName: Gigi Tasks
+            INAlternativeAppNamePronunciationHint: jee jee tasks
         LSApplicationCategoryType: public.app-category.productivity
-        NSCalendarsUsageDescription: "GiGi adds your booked tasks to your calendar so you can see them alongside other events."
+        NSCalendarsUsageDescription: "GiGi adds your booked tasks to your calendar and checks your other events so it can warn you about clashes."
         NSMicrophoneUsageDescription: "GiGi uses the microphone to let you dictate tasks by voice."
-        NSSpeechRecognitionUsageDescription: "GiGi uses speech recognition to transcribe your voice into task titles."
+        NSSpeechRecognitionUsageDescription: "GiGi uses speech recognition to transcribe your voice into task titles and notes."
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.johnnassar.GiGiMac

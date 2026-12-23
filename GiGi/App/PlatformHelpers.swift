@@ -25,6 +25,11 @@ extension View {
     }
 }
 
+enum GiGiLinks {
+    static let privacy = URL(string: "https://gigitasks.com/privacy")!
+    static let terms = URL(string: "https://gigitasks.com/terms")!
+}
+
 func gigiOpenURL(_ url: URL) {
     #if canImport(UIKit)
     UIApplication.shared.open(url)

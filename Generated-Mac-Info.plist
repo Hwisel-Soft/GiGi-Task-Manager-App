@@ -18,13 +18,28 @@
 	<string>1.0</string>
 	<key>CFBundleVersion</key>
 	<string>13</string>
+	<key>INAlternativeAppNames</key>
+	<array>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Gigi</string>
+			<key>INAlternativeAppNamePronunciationHint</key>
+			<string>jee jee</string>
+		</dict>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Gigi Tasks</string>
+			<key>INAlternativeAppNamePronunciationHint</key>
+			<string>jee jee tasks</string>
+		</dict>
+	</array>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.productivity</string>
 	<key>NSCalendarsUsageDescription</key>
-	<string>GiGi adds your booked tasks to your calendar so you can see them alongside other events.</string>
+	<string>GiGi adds your booked tasks to your calendar and checks your other events so it can warn you about clashes.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>GiGi uses the microphone to let you dictate tasks by voice.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>GiGi uses speech recognition to transcribe your voice into task titles.</string>
+	<string>GiGi uses speech recognition to transcribe your voice into task titles and notes.</string>
 </dict>
 </plist>

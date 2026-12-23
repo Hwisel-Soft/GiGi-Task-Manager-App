@@ -6,6 +6,17 @@ struct SettingsView: View {
     @Environment(SubscriptionStore.self) var subStore
     private var C: GColors { store.C }
 
+    // Keep in step with GiGiShortcuts.
+    private let siriExamples = [
+        "add a task to GiGi",
+        "schedule a task in GiGi",
+        "complete a task in GiGi",
+        "what's on GiGi today",
+        "what's next in GiGi",
+        "what's overdue in GiGi",
+        "how am I doing in GiGi"
+    ]
+
     var body: some View {
         @Bindable var store = store
         ScrollView {
@@ -114,7 +125,7 @@ struct SettingsView: View {
                                 .font(.title3)
                                 .foregroundColor(.purple)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Add Task Shortcut")
+                                Text("Siri Shortcuts")
                                     .font(.subheadline)
                                     .foregroundColor(C.text)
                                 Text("Automatically available in Siri")
@@ -131,13 +142,15 @@ struct SettingsView: View {
                                 .font(.caption2.bold())
                                 .foregroundColor(C.muted)
                                 .tracking(0.8)
-                            Text("\"Hey Siri, add task in GiGi\"")
-                                .font(.callout.weight(.semibold))
-                                .foregroundColor(C.text)
-                                .padding(10)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(C.bg)
-                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                            ForEach(siriExamples, id: \.self) { phrase in
+                                Text("“Hey Siri, \(phrase)”")
+                                    .font(.callout.weight(.semibold))
+                                    .foregroundColor(C.text)
+                                    .padding(10)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(C.bg)
+                                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                            }
                         }
                     } else {
                         Text("Use Siri to create tasks hands-free — available with GiGi Pro.")
@@ -264,6 +277,11 @@ struct SettingsView: View {
                                sub: "Tinted backgrounds on calendar cards")
                     Divider().background(C.border)
                     toggleRow(label: "Dark Mode", value: $store.darkMode, sub: nil)
+                    #if os(iOS)
+                    Divider().background(C.border)
+                    toggleRow(label: "Task Names in Widgets", value: $store.widgetShowsNames,
+                               sub: "Turn off to hide them on the Lock Screen")
+                    #endif
                     Divider().background(C.border)
                     HStack {
                         Text("Version")
@@ -274,6 +292,22 @@ struct SettingsView: View {
                             .font(.subheadline)
                             .foregroundColor(C.muted)
                     }
+                    Divider().background(C.border)
+                    Button { store.showWelcome = true } label: {
+                        HStack {
+                            Image(systemName: "sparkles")
+                                .foregroundColor(C.primary)
+                            Text("Getting Started")
+                                .font(.subheadline)
+                                .foregroundColor(C.text)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.caption)
+                                .foregroundColor(C.muted)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                     Divider().background(C.border)
                     Button { openBugReport() } label: {
                         HStack {
@@ -290,7 +324,7 @@ struct SettingsView: View {
                     }
                     .buttonStyle(.plain)
                     Divider().background(C.border)
-                    Button { gigiOpenURL(URL(string: "https://hwisel.com/pages/privacy-policy")!) } label: {
+                    Button { gigiOpenURL(GiGiLinks.privacy) } label: {
                         HStack {
                             Image(systemName: "lock.shield")
                                 .foregroundColor(C.primary)
@@ -305,7 +339,7 @@ struct SettingsView: View {
                     }
                     .buttonStyle(.plain)
                     Divider().background(C.border)
-                    Button { gigiOpenURL(URL(string: "https://hwisel.com/pages/terms-of-service")!) } label: {
+                    Button { gigiOpenURL(GiGiLinks.terms) } label: {
                         HStack {
                             Image(systemName: "doc.text")
                                 .foregroundColor(C.primary)
@@ -328,6 +362,7 @@ struct SettingsView: View {
         .hideNavigationBar()
         .onChange(of: store.darkMode) { _, _ in store.save() }
         .onChange(of: store.colorfulCards) { _, _ in store.save() }
+        .onChange(of: store.widgetShowsNames) { _, _ in store.save() }
         .onChange(of: store.lapsedAlert) { _, _ in store.save() }
         .onChange(of: store.morningSummary) { _, newVal in
             store.save()
@@ -556,8 +591,6 @@ struct SettingsView: View {
 
     // MARK: - URL constants (update before submitting to App Store)
     private static let feedbackURL = URL(string: "mailto:John@hwisel.com?subject=GiGi%20Feedback")!
-    private static let privacyPolicyURL = URL(string: "https://hwisel.com/gigi/privacy")!
-    private static let termsOfUseURL = URL(string: "https://hwisel.com/gigi/terms")!
 
     @ViewBuilder
     func linkRow(label: String, icon: String, url: URL) -> some View {
