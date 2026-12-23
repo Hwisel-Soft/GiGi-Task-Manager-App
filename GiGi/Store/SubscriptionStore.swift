@@ -12,6 +12,8 @@ final class SubscriptionStore {
     var isProStatusLoaded: Bool = false
     var monthly: Product?
     var annual: Product?
+    /// Length of the free trial, e.g. "6 months", by product ID. Only offers this user is eligible for.
+    var trials: [String: String] = [:]
     var isLoading: Bool = false
     var errorMessage: String?
     var showPaywall: Bool = false
@@ -37,6 +39,35 @@ final class SubscriptionStore {
         } catch {
             // Products unavailable in sandbox or simulator without StoreKit config
         }
+        await loadTrials()
+    }
+
+    @MainActor
+    private func loadTrials() async {
+        var found: [String: String] = [:]
+        for product in [monthly, annual].compactMap({ $0 }) {
+            guard let sub = product.subscription,
+                  let offer = sub.introductoryOffer, offer.paymentMode == .freeTrial,
+                  await sub.isEligibleForIntroOffer else { continue }
+            found[product.id] = Self.lengthText(offer.period, count: offer.periodCount)
+        }
+        trials = found
+    }
+
+    private static func lengthText(_ period: Product.SubscriptionPeriod, count: Int) -> String? {
+        let n = period.value * count
+        var parts = DateComponents()
+        switch period.unit {
+        case .day:   parts.day = n
+        case .week:  parts.weekOfMonth = n
+        case .month: parts.month = n
+        case .year:  parts.year = n
+        @unknown default: return nil
+        }
+        let f = DateComponentsFormatter()
+        f.unitsStyle = .full
+        f.allowedUnits = [.day, .weekOfMonth, .month, .year]
+        return f.string(from: parts)
     }
 
     @MainActor
@@ -65,6 +96,7 @@ final class SubscriptionStore {
                 guard case .verified(let tx) = verification else { return }
                 await tx.finish()
                 await refreshStatus()
+                await loadTrials()
                 if isPro { showPaywall = false }
             case .userCancelled: break
             case .pending: break

@@ -18,7 +18,7 @@ targets:
       path: Generated-Info.plist
       properties:
         CFBundleShortVersionString: "1.0.2"
-        CFBundleVersion: "44"
+        CFBundleVersion: "45"
         INAlternativeAppNames:
           - INAlternativeAppName: Gigi
             INAlternativeAppNamePronunciationHint: jee jee
@@ -65,7 +65,7 @@ targets:
       properties:
         CFBundleDisplayName: GiGi
         CFBundleShortVersionString: "1.0.2"
-        CFBundleVersion: "44"
+        CFBundleVersion: "45"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:

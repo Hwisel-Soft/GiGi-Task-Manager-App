@@ -74,7 +74,15 @@ struct PaywallSheet: View {
         VStack(spacing: 24) {
             featureList
             planSelector
-            purchaseButton
+            VStack(spacing: 10) {
+                purchaseButton
+                if let trialTerms {
+                    Text(trialTerms)
+                        .font(.footnote)
+                        .foregroundColor(C.text)
+                        .multilineTextAlignment(.center)
+                }
+            }
             if let err = subStore.errorMessage {
                 Text(err)
                     .font(.caption)
@@ -126,6 +134,19 @@ struct PaywallSheet: View {
         }
     }
 
+    /// What the selected plan costs once its free trial ends, or nil if there is no trial.
+    var trialTerms: String? {
+        guard let trial = subStore.trials[selectedPlan] else { return nil }
+        return selectedPlan == SubscriptionStore.annualId
+            ? String(localized: "Free for \(trial), then \(subStore.annual?.displayPrice ?? "") per year unless you cancel.")
+            : String(localized: "Free for \(trial), then \(subStore.monthly?.displayPrice ?? "") per month unless you cancel.")
+    }
+
+    var buttonTitle: String {
+        if let trial = subStore.trials[selectedPlan] { return String(localized: "Try Free for \(trial)") }
+        return String(localized: "Start Pro")
+    }
+
     var purchaseButton: some View {
         Button {
             Task {
@@ -138,7 +159,7 @@ struct PaywallSheet: View {
                 if subStore.isLoading {
                     ProgressView().tint(.white)
                 } else {
-                    Text("Start Pro")
+                    Text(buttonTitle)
                         .font(.callout.weight(.heavy))
                         .foregroundColor(.white)
                 }
@@ -208,6 +229,11 @@ struct PaywallSheet: View {
                     Text(period)
                         .font(.caption)
                         .foregroundColor(C.muted)
+                    if let trial = subStore.trials[id] {
+                        Text("First \(trial) free")
+                            .font(.caption.weight(.semibold))
+                            .foregroundColor(Color(hex: "#059669"))
+                    }
                 }
 
                 Spacer()

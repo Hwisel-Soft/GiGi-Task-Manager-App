@@ -1986,6 +1986,46 @@
           }
         }
       }
+    },
+    "Free for %@, then %@ per year unless you cancel." : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δωρεάν για %1$@, μετά %2$@ ανά έτος, εκτός αν ακυρώσετε."
+          }
+        }
+      }
+    },
+    "Free for %@, then %@ per month unless you cancel." : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δωρεάν για %1$@, μετά %2$@ ανά μήνα, εκτός αν ακυρώσετε."
+          }
+        }
+      }
+    },
+    "Try Free for %@" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δοκιμάστε δωρεάν για %@"
+          }
+        }
+      }
+    },
+    "First %@ free" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δωρεάν για %@"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
