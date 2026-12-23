@@ -16,7 +16,7 @@ targets:
     info:
       path: Generated-Info.plist
       properties:
-        CFBundleShortVersionString: "1.0.1"
+        CFBundleShortVersionString: "1.0.2"
         CFBundleVersion: "43"
         UILaunchScreen: {}
         UIStatusBarStyle: UIStatusBarStyleDefault
