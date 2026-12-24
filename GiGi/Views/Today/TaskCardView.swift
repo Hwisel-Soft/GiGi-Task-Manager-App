@@ -134,6 +134,7 @@ struct TaskCardView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .background(cardBackground)
+        .background(C.card) // The tints are see-through in dark mode; keep the swipe buttons hidden.
         .overlay(alignment: .leading) {
             if task.priority == .high {
                 Rectangle()

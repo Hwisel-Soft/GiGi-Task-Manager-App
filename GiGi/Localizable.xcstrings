@@ -2026,6 +2026,226 @@
           }
         }
       }
+    },
+    "Notifications" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ειδοποιήσεις"
+          }
+        }
+      }
+    },
+    "Lapsed Session Alert" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ειδοποίηση για χαμένη εργασία"
+          }
+        }
+      }
+    },
+    "Prompt when a booked task's time passes" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ειδοποίηση όταν περάσει η ώρα μιας προγραμματισμένης εργασίας"
+          }
+        }
+      }
+    },
+    "Morning Summary" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Πρωινή σύνοψη"
+          }
+        }
+      }
+    },
+    "A digest of your day, every morning" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Μια σύνοψη της ημέρας σας, κάθε πρωί"
+          }
+        }
+      }
+    },
+    "Weekly Stats" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Εβδομαδιαία στατιστικά"
+          }
+        }
+      }
+    },
+    "Calendar Sync" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Συγχρονισμός ημερολογίου"
+          }
+        }
+      }
+    },
+    "Add booked tasks to your calendar" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Προσθήκη προγραμματισμένων εργασιών στο ημερολόγιό σας"
+          }
+        }
+      }
+    },
+    "GiGi Calendar" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ημερολόγιο GiGi"
+          }
+        }
+      }
+    },
+    "Siri" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siri"
+          }
+        }
+      }
+    },
+    "Categories" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Κατηγορίες"
+          }
+        }
+      }
+    },
+    "Task Defaults" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Προεπιλογές εργασιών"
+          }
+        }
+      }
+    },
+    "App" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Εφαρμογή"
+          }
+        }
+      }
+    },
+    "Appearance" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Εμφάνιση"
+          }
+        }
+      }
+    },
+    "Colorful Task Cards" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Χρωματιστές κάρτες εργασιών"
+          }
+        }
+      }
+    },
+    "Tinted backgrounds on calendar cards" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Χρωματιστό φόντο στις κάρτες του ημερολογίου"
+          }
+        }
+      }
+    },
+    "Dark Mode" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Σκούρα εμφάνιση"
+          }
+        }
+      }
+    },
+    "Planning" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Προγραμματισμός"
+          }
+        }
+      }
+    },
+    "Help & Legal" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Βοήθεια και νομικά"
+          }
+        }
+      }
+    },
+    "On" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ναι"
+          }
+        }
+      }
+    },
+    "Off" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Όχι"
+          }
+        }
+      }
+    },
+    "Say to Siri" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Πείτε στο Siri"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
