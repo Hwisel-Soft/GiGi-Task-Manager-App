@@ -15,6 +15,16 @@ extension View {
         #endif
     }
 
+    /// Mac sheets open too small for these forms and hide their buttons. No effect on iPhone.
+    @ViewBuilder
+    func macSheet(height: CGFloat = 640) -> some View {
+        #if os(macOS)
+        self.textFieldStyle(.plain).frame(width: 520, height: height)
+        #else
+        self
+        #endif
+    }
+
     @ViewBuilder
     func inlineNavigationTitle() -> some View {
         #if os(iOS)

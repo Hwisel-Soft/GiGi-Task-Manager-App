@@ -103,6 +103,7 @@ struct TasksView: View {
                         .foregroundColor(.white)
                 }
             }
+            .buttonStyle(.plain)
             .padding(.bottom, 16)
             .padding(.trailing, 20)
         }

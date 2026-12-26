@@ -180,6 +180,8 @@ struct CalendarView: View {
                 .scrollIndicators(.hidden)
                 #if os(macOS)
                 .simultaneousGesture(mouseDaySwipe)
+                // Touching the sidebar, the scroll view runs underneath it and shifts every page by its width.
+                .padding(.leading, 1)
                 #endif
                 .padding(.bottom, store.calDrawerOpen ? 352 : 92)
             }
@@ -210,9 +212,16 @@ struct CalendarView: View {
                         .foregroundColor(.white)
                 }
             }
+            .buttonStyle(.plain)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             .padding(.bottom, store.calDrawerOpen ? 368 : 108)
             .padding(.trailing, 20)
+            #if os(macOS)
+            // In a short window the open drawer pushes it over the week strip. The toolbar has a + too.
+            .opacity(store.calDrawerOpen ? 0 : 1)
+            .allowsHitTesting(!store.calDrawerOpen)
+            .accessibilityHidden(store.calDrawerOpen)
+            #endif
         }
     }
 

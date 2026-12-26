@@ -84,6 +84,22 @@ final class SubscriptionStore {
         isProStatusLoaded = true
     }
 
+    /// Buys a plan, fetching it first if the App Store couldn't be reached earlier.
+    @MainActor
+    func purchase(planId: String) async {
+        errorMessage = nil
+        if [monthly, annual].allSatisfy({ $0?.id != planId }) {
+            isLoading = true
+            await loadProducts()
+            isLoading = false
+        }
+        guard let product = [monthly, annual].compactMap({ $0 }).first(where: { $0.id == planId }) else {
+            errorMessage = String(localized: "Couldn't reach the App Store. Check your connection and try again.")
+            return
+        }
+        await purchase(product)
+    }
+
     @MainActor
     func purchase(_ product: Product) async {
         isLoading = true

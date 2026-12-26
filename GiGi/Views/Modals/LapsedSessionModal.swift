@@ -102,6 +102,7 @@ struct LapsedSessionModal: View {
                                         .foregroundColor(C.primary)
                                 }
                                 TextField("Adding a reason boosts follow-through…", text: $whyText, axis: .vertical)
+                                    .textFieldStyle(.plain)
                                     .font(.callout)
                                     .foregroundColor(C.text)
                                     .tint(C.primary)

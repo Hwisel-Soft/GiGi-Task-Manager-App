@@ -189,7 +189,8 @@ struct AddTaskSheet: View {
                         store.addForm.motivation.isEmpty ? C.border : C.primary, lineWidth: 1.5))
                     .clipShape(RoundedRectangle(cornerRadius: 12))
 
-                    // Add button
+                    // Add button. The Mac has it in the sheet's footer, next to Cancel.
+                    #if os(iOS)
                     Button { store.addTask() } label: {
                         Text("Add Task")
                             .font(.headline.weight(.heavy))
@@ -201,6 +202,7 @@ struct AddTaskSheet: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(store.addForm.title.isEmpty)
+                    #endif
                 }
                 .padding(24)
             }
@@ -215,6 +217,12 @@ struct AddTaskSheet: View {
                     }
                     .foregroundColor(C.primary)
                 }
+                #if os(macOS)
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Add Task") { store.addTask() }
+                        .disabled(store.addForm.title.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                #endif
             }
         }
         #if os(iOS)

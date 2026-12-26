@@ -90,8 +90,8 @@ targets:
     info:
       path: Generated-Mac-Info.plist
       properties:
-        CFBundleShortVersionString: "1.0"
-        CFBundleVersion: "13"
+        CFBundleShortVersionString: "1.0.2"
+        CFBundleVersion: "14"
         INAlternativeAppNames:
           - INAlternativeAppName: Gigi
             INAlternativeAppNamePronunciationHint: jee jee
@@ -103,7 +103,7 @@ targets:
         NSSpeechRecognitionUsageDescription: "GiGi uses speech recognition to transcribe your voice into task titles and notes."
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.johnnassar.GiGiMac
+        PRODUCT_BUNDLE_IDENTIFIER: com.johnnassar.GiGi
         SWIFT_VERSION: "5.9"
         DEVELOPMENT_TEAM: 4K75SW3E4S
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

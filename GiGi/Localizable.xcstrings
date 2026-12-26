@@ -1,6 +1,26 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Couldn't reach the App Store. Check your connection and try again." : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δεν ήταν δυνατή η σύνδεση με το App Store. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά."
+          }
+        }
+      }
+    },
+    "Subscriptions auto-renew unless cancelled. Cancel any time in your App Store account settings." : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Οι συνδρομές ανανεώνονται αυτόματα εκτός αν ακυρωθούν. Ακυρώστε όποτε θέλετε από τις ρυθμίσεις του λογαριασμού σας στο App Store."
+          }
+        }
+      }
+    },
     "Unlock Waiting, History, stats & more" : {
       "localizations" : {
         "el" : {

@@ -65,7 +65,11 @@ struct PaywallSheet: View {
                     .foregroundColor(.white.opacity(0.85))
                     .multilineTextAlignment(.center)
             }
+            #if os(macOS)
+            .padding(.vertical, 12)
+            #else
             .padding(.vertical, 36)
+            #endif
         }
     }
 
@@ -93,8 +97,16 @@ struct PaywallSheet: View {
         .padding(20)
     }
 
+    private var featureSpacing: CGFloat {
+        #if os(macOS)
+        6
+        #else
+        12
+        #endif
+    }
+
     var featureList: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: featureSpacing) {
             ForEach(proFeatures) { f in
                 HStack(spacing: 12) {
                     Image(systemName: f.icon)
@@ -149,9 +161,7 @@ struct PaywallSheet: View {
     var purchaseButton: some View {
         Button {
             Task {
-                let product = selectedPlan == SubscriptionStore.annualId
-                    ? subStore.annual : subStore.monthly
-                if let p = product { await subStore.purchase(p) }
+                await subStore.purchase(planId: selectedPlan)
             }
         } label: {
             Group {
@@ -197,10 +207,16 @@ struct PaywallSheet: View {
             .font(.footnote)
             .tint(C.primary)
 
-            Text("Subscriptions auto-renew unless cancelled. Cancel any time in Settings → Apple ID.")
-                .font(.caption2)
-                .foregroundColor(C.muted)
-                .multilineTextAlignment(.center)
+            Group {
+                #if os(macOS)
+                Text("Subscriptions auto-renew unless cancelled. Cancel any time in your App Store account settings.")
+                #else
+                Text("Subscriptions auto-renew unless cancelled. Cancel any time in Settings → Apple ID.")
+                #endif
+            }
+            .font(.caption2)
+            .foregroundColor(C.muted)
+            .multilineTextAlignment(.center)
         }
     }
 

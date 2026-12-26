@@ -30,6 +30,7 @@ struct TaskDetailView: View {
         VStack(spacing: 0) {
             // Nav bar
             HStack {
+                #if os(iOS) // The Mac has its own back button in the toolbar.
                 Button {
                     store.goBack()
                     dismiss()
@@ -45,6 +46,7 @@ struct TaskDetailView: View {
                     .padding(.trailing, 16)
                     .contentShape(Rectangle())
                 }
+                #endif
                 Spacer()
                 stateBadge(task)
             }

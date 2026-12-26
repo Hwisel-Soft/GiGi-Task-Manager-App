@@ -33,6 +33,8 @@ struct TaskCardView: View {
                 }
             }
             .frame(width: openWidth)
+            // Combined into the card, "Done" became what VoiceOver's double tap did. The named actions below cover these.
+            .accessibilityHidden(true)
 
             // Card face
             cardFace
@@ -55,6 +57,8 @@ struct TaskCardView: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel(cardAccessibilityLabel)
         .accessibilityHint("Double tap to open")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { store.openTask(task.id) }
         .accessibilityAction(named: "Mark Complete") {
             store.completeTask(task.id)
         }

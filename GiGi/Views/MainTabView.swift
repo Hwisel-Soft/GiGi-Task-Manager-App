@@ -31,14 +31,14 @@ struct MainTabView: View {
                 switch store.selectedTab {
                 case .tasks:
                     TasksView()
-                        .navigationDestination(isPresented: $store.showDetail) { TaskDetailView() }
+                        .navigationDestination(isPresented: $store.showDetail) { TaskDetailView().textFieldStyle(.plain) }
                 case .calendar:
                     CalendarView()
-                        .navigationDestination(isPresented: $store.showDetail) { TaskDetailView() }
+                        .navigationDestination(isPresented: $store.showDetail) { TaskDetailView().textFieldStyle(.plain) }
                 case .history:
                     if subStore.isPro {
                         HistoryView()
-                            .navigationDestination(isPresented: $store.showDetail) { TaskDetailView() }
+                            .navigationDestination(isPresented: $store.showDetail) { TaskDetailView().textFieldStyle(.plain) }
                     } else {
                         ProLockedView(featureName: "History", icon: "clock.arrow.circlepath")
                     }

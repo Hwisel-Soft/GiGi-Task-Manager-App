@@ -14,6 +14,7 @@ struct GiGiApp: App {
                 .dynamicTypeSize(.xSmall ... .xxLarge)
         }
         #if os(macOS)
+        .defaultSize(width: 1000, height: 760)
         .commands {
             CommandGroup(replacing: .help) {
                 Button("GiGi Help") {
@@ -55,14 +56,14 @@ struct RootView: View {
         #if os(macOS)
         .sheet(isPresented: $store.showWelcome) { WelcomeView().interactiveDismissDisabled() }
         #endif
-        .sheet(isPresented: $store.showAddTask) { AddTaskSheet() }
-        .sheet(isPresented: $store.showBookTime) { BookTimeSheet() }
-        .sheet(isPresented: $store.showWaitingSheet) { WaitingSheet() }
-        .sheet(isPresented: $store.showNudgeSheet) { NudgeSheet() }
-        .sheet(isPresented: $store.showCategorySheet) { CategorySheet() }
+        .sheet(isPresented: $store.showAddTask) { AddTaskSheet().macSheet(height: 700) }
+        .sheet(isPresented: $store.showBookTime) { BookTimeSheet().macSheet() }
+        .sheet(isPresented: $store.showWaitingSheet) { WaitingSheet().macSheet(height: 560) }
+        .sheet(isPresented: $store.showNudgeSheet) { NudgeSheet().macSheet(height: 460) }
+        .sheet(isPresented: $store.showCategorySheet) { CategorySheet().macSheet(height: 560) }
         .sheet(isPresented: $store.showSiriInfo) { SiriInfoModal() }
         .sheet(isPresented: $store.showMicInfo) { MicInfoModal() }
-        .sheet(isPresented: $subStore.showPaywall) { PaywallSheet() }
+        .sheet(isPresented: $subStore.showPaywall) { PaywallSheet().macSheet(height: 690) }
         .overlay {
             if let task = currentLapsedTask {
                 LapsedSessionModal(task: task)
