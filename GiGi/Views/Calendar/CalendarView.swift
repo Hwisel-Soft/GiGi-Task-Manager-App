@@ -307,9 +307,7 @@ struct CalendarView: View {
                         .foregroundColor(C.high)
                 }
                 if isAutoRolled {
-                    Text("↻ Rolled forward")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundColor(C.med)
+                    CarriedBadge(C: C)
                 }
             }
             Spacer()
@@ -324,10 +322,6 @@ struct CalendarView: View {
             } else if waiting {
                 RoundedRectangle(cornerRadius: 16)
                     .stroke(C.purple.opacity(0.4), lineWidth: 1.5)
-            } else if isAutoRolled {
-                RoundedRectangle(cornerRadius: 16)
-                    .stroke(style: StrokeStyle(lineWidth: 1.5, dash: [5]))
-                    .foregroundColor(C.med.opacity(0.6))
             }
         }
         .opacity((completed || lapsed) ? 0.75 : 1.0)

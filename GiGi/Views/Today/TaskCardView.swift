@@ -48,13 +48,6 @@ struct TaskCardView: View {
                 }
         }
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay {
-            if task.autoRolled == true {
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(style: StrokeStyle(lineWidth: 1.5, dash: [5]))
-                    .foregroundColor(C.med.opacity(0.6))
-            }
-        }
         .shadow(color: Color.black.opacity(0.07), radius: 5, x: 0, y: 2)
         .onChange(of: store.swipedTaskId) { _, newId in
             if newId != task.id && isOpen { close() }
@@ -108,9 +101,6 @@ struct TaskCardView: View {
                         Text("·").foregroundColor(C.border)
                         Text("\(task.age)d").foregroundColor(C.med).bold()
                     }
-                    if task.autoRolled == true {
-                        Text("↻").foregroundColor(C.med)
-                    }
                     if let dl = task.deadline, daysUntilDeadline(dl) <= 3 {
                         Text("·").foregroundColor(C.border)
                         Text("Due \(formattedDeadline(dl))").foregroundColor(C.high).bold()
@@ -147,7 +137,6 @@ struct TaskCardView: View {
     private var cardBackground: Color {
         guard showStateBadge else { return C.card }
         if store.isLapsed(task) { return C.highLight }
-        if task.autoRolled == true { return C.medLight }
         if task.state == .waiting && store.isFollowUpDue(task) { return C.medLight }
         return C.card
     }
@@ -195,7 +184,6 @@ struct TaskCardView: View {
         let followUpOverdue = task.state == .waiting && store.isFollowUpDue(task)
         let (label, fg, bg): (String, Color, Color) = {
             if lapsed { return ("Lapsed", C.high, C.highLight) }
-            if carried { return ("Missed", C.med, C.medLight) }
             if followUpOverdue { return ("Follow up", C.med, C.medLight) }
             switch task.state {
             case .booked: return ("Booked", C.green, C.greenLight)
@@ -204,7 +192,9 @@ struct TaskCardView: View {
             default: return ("", C.muted, C.card)
             }
         }()
-        if !label.isEmpty {
+        if carried {
+            CarriedBadge(C: C)
+        } else if !label.isEmpty {
             Text(label)
                 .font(.caption2.bold())
                 .foregroundColor(fg)
@@ -240,6 +230,7 @@ struct TaskCardView: View {
         }
         if task.age > 0 { parts.append("Carried \(task.age) days") }
         if store.isLapsed(task) { parts.append("Lapsed") }
+        else if task.autoRolled == true { parts.append(String(localized: "Carried over")) }
         if !task.category.isEmpty { parts.append(task.category) }
         return parts.joined(separator: ", ")
     }
@@ -301,5 +292,23 @@ struct TaskCardView: View {
         let start = cal.startOfDay(for: Date())
         let end = cal.startOfDay(for: d)
         return cal.dateComponents([.day], from: start, to: end).day ?? Int.max
+    }
+}
+
+/// Marks a task that moved to a new day because its session ended unfinished.
+struct CarriedBadge: View {
+    let C: GColors
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "arrow.clockwise")
+            Text("Carried over")
+        }
+        .font(.caption2.bold())
+        .foregroundColor(C.med)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 2)
+        .background(C.medLight)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 }
