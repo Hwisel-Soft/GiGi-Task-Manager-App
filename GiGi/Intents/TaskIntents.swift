@@ -99,7 +99,7 @@ struct NextTaskIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let store = AppStore.forIntent()
-        let next = store.scheduledTasks
+        let next = (store.scheduledTasks + store.lapsedTasks)
             .compactMap { t in store.startDate(of: t).map { (task: t, start: $0) } }
             .filter { $0.start > Date() }
             .min { $0.start < $1.start }

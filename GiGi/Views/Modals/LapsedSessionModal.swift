@@ -64,8 +64,7 @@ struct LapsedSessionModal: View {
 
                         Button {
                             store.dismissLapse(task.id)
-                            store.selectedTaskId = task.id
-                            store.showBookTime = true
+                            store.openBookTime(for: task.id)
                         } label: {
                             Label("Reschedule", systemImage: "arrow.triangle.2.circlepath")
                                 .font(.subheadline.bold())

@@ -6,7 +6,7 @@ import WidgetKit
 extension AppStore {
     var widgetSnapshot: WidgetSnapshot {
         let sessions = tasks
-            .filter { $0.state == .booked && $0.autoRolled != true && $0.endTime != nil }
+            .filter { $0.state == .booked && $0.endTime != nil }
             .compactMap { t -> WidgetSnapshot.Session? in
                 guard let start = startDate(of: t) else { return nil }
                 let mins = endTimeMinutes(t) - timeToMinutes(t.startTime, t.period)

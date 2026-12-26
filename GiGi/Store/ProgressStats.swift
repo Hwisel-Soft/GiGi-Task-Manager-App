@@ -31,7 +31,8 @@ extension AppStore {
         let key = todayKey
         let done = completedTasks.filter { $0.completedDateLabel == key }.count
         var open = Set(todaysScheduledTasks.map(\.id))
-        lapsedTasks.forEach { open.insert($0.id) }
+        // A task carried forward to tomorrow is listed as lapsed but no longer counts against today.
+        lapsedTasks.filter { ($0.bookedDate ?? key) <= key }.forEach { open.insert($0.id) }
         waitingTasks.filter { isFollowUpDue($0) }.forEach { open.insert($0.id) }
         return DayProgress(done: done, remaining: open.count)
     }

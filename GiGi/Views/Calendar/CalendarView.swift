@@ -19,10 +19,13 @@ struct CalendarView: View {
 
     private func tasks(on day: Int) -> [GTask] {
         let iso = CalDay.iso(day)
-        return store.scheduledTasks.filter { t in
+        // A carried-forward task sits in its new slot like any other until that slot has passed.
+        let carried = store.lapsedTasks.filter { !store.isLapsed($0) }
+        return (store.scheduledTasks + carried).filter { t in
             if let bd = t.bookedDate { return bd == iso }
             return day == CalDay.today
         }
+        .sorted { store.timeToMinutes($0.startTime, $0.period) < store.timeToMinutes($1.startTime, $1.period) }
     }
 
     private func completed(on day: Int) -> [GTask] {
@@ -38,7 +41,7 @@ struct CalendarView: View {
 
     private func lapsed(on day: Int) -> [GTask] {
         let iso = CalDay.iso(day)
-        return store.lapsedTasks.filter { $0.bookedDate == iso }
+        return store.lapsedTasks.filter { $0.bookedDate == iso && store.isLapsed($0) }
     }
 
     private func overdueWaiting(on day: Int) -> [GTask] {

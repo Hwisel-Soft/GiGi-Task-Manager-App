@@ -830,19 +830,35 @@ final class AppStore {
         }
     }
 
+    /// Moves a session that ended unfinished to tomorrow at the same time. It stays in the
+    /// Lapsed list (autoRolled) until it's completed or rescheduled.
     func carryForward(_ id: Int) {
-        if let task = tasks.first(where: { $0.id == id }) { removeCalendarEvent(for: task) }
+        let cal = Calendar.current
+        guard let task = tasks.first(where: { $0.id == id }),
+              let tomorrow = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: Date())) else { return }
+        removeCalendarEvent(for: task)
         notifSvc.cancelSessionEnd(taskId: id)
         update(id) { t in
-            t.state = .unscheduled
+            t.state = .booked
             t.age += 1
-            t.startTime = nil
-            t.endTime = nil
-            t.period = nil
+            t.bookedDate = ISO8601DateFormatter.localDate().string(from: tomorrow)
             t.calendarEventId = nil
-            t.bookedDate = nil
+            t.autoRolled = true
         }
-        dismissedLapseIds.append(id)
+        // Ask again when tomorrow's session ends.
+        dismissedLapseIds.removeAll { $0 == id }
+
+        guard let moved = tasks.first(where: { $0.id == id }) else { return }
+        if calSync, let start = startDate(of: moved),
+           let eventId = calendarSvc.createEvent(
+               title: moved.title,
+               notes: moved.notes,
+               startDate: start,
+               durationMins: endTimeMinutes(moved) - timeToMinutes(moved.startTime, moved.period)
+           ) {
+            update(id) { $0.calendarEventId = eventId }
+        }
+        scheduleSessionEndNotification(for: moved)
     }
 
     func dismissLapse(_ id: Int) {
@@ -941,21 +957,25 @@ final class AppStore {
                 form.date = booked < today ? today : booked
             }
         }
-        // Pre-fill time: existing booked time when rescheduling, else current time rounded to 15 min
+        // Pre-fill time: the existing booked time when rescheduling, else the next quarter hour.
+        // A slot that has already passed can't be booked, so it gets the next quarter hour too.
+        let cal = Calendar.current, now = Date()
+        var slotIsUsable = false
         if let s = task?.startTime, let p = task?.period {
             let parts = s.split(separator: ":").compactMap { Int($0) }
             if let h = parts.first, let m = parts.dropFirst().first {
                 form.period = p; form.hour = h; form.minute = m
+                let start = cal.date(bySettingHour: form.hour24, minute: m, second: 0, of: form.date)
+                slotIsUsable = start.map { $0 > now } ?? false
             }
-        } else {
-            let cal = Calendar.current; let now = Date()
-            var h = cal.component(.hour, from: now)
-            var m = cal.component(.minute, from: now)
-            let rem = m % 15; if rem > 0 { m += (15 - rem) }
-            if m >= 60 { h += 1; m = 0 }; h = min(h, 23)
+        }
+        if !slotIsUsable {
+            let next = cal.date(byAdding: .minute, value: 15 - cal.component(.minute, from: now) % 15, to: now) ?? now
+            if cal.isDateInToday(form.date) { form.date = cal.startOfDay(for: next) } // may cross midnight
+            let h = cal.component(.hour, from: next)
             form.period = h >= 12 ? "PM" : "AM"
             form.hour = h % 12 == 0 ? 12 : h % 12
-            form.minute = m
+            form.minute = cal.component(.minute, from: next)
         }
         bookForm = form
         showBookTime = true
@@ -984,6 +1004,7 @@ final class AppStore {
         let startDate = cal.date(bySettingHour: h24, minute: bookForm.minute, second: 0,
                                  of: bookForm.date) ?? bookForm.date
         guard startDate >= Date() else { return }
+        dismissedLapseIds.removeAll { $0 == id } // Ask again when the new session ends.
         let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
         let isoDate = isoFmt.string(from: bookForm.date)
 
