@@ -271,7 +271,6 @@ struct NotificationsPage: View {
 
 struct SiriPage: View {
     @Environment(AppStore.self) var store
-    @Environment(SubscriptionStore.self) var subStore
     private var C: GColors { store.C }
 
     // Keep in step with GiGiShortcuts.
@@ -287,28 +286,12 @@ struct SiriPage: View {
 
     var body: some View {
         SettingsPage("Siri") {
-            if subStore.isPro {
-                SettingsGroup("Say to Siri") {
-                    ForEach(examples, id: \.self) { phrase in
-                        Text("“Hey Siri, \(phrase)”")
-                            .foregroundColor(C.text)
-                            .settingsRow()
-                        if phrase != examples.last { SettingsDivider() }
-                    }
-                }
-            } else {
-                SettingsGroup {
-                    Text("Use Siri to create tasks hands-free — available with GiGi Pro.")
+            SettingsGroup("Say to Siri") {
+                ForEach(examples, id: \.self) { phrase in
+                    Text("“Hey Siri, \(phrase)”")
                         .foregroundColor(C.text)
                         .settingsRow()
-                    SettingsDivider()
-                    Button { subStore.showPaywall = true } label: {
-                        Text("Upgrade to Pro")
-                            .fontWeight(.semibold)
-                            .foregroundColor(C.primary)
-                            .settingsRow()
-                    }
-                    .buttonStyle(.plain)
+                    if phrase != examples.last { SettingsDivider() }
                 }
             }
         }

@@ -38,7 +38,7 @@ struct SettingsView: View {
                     }
                     SettingsDivider()
                     NavigationLink { SiriPage() } label: {
-                        SettingsRow("Siri", icon: "mic", showsPro: !subStore.isPro)
+                        SettingsRow("Siri", icon: "mic")
                     }
                     SettingsDivider()
                     NavigationLink { AppearancePage() } label: {
@@ -140,7 +140,7 @@ struct SettingsView: View {
                         .foregroundColor(C.text)
                     Text(subStore.isPro
                          ? "All features unlocked"
-                         : "Unlock Waiting, History, Siri & more")
+                         : "Unlock Waiting, History, stats & more")
                         .font(.caption)
                         .foregroundColor(C.muted)
                 }

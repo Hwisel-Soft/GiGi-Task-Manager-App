@@ -68,15 +68,13 @@ struct SettingsRow: View {
     let label: LocalizedStringKey
     let icon: String
     var value: String?
-    var showsPro: Bool
     var opensOutside: Bool
 
     init(_ label: LocalizedStringKey, icon: String, value: String? = nil,
-         showsPro: Bool = false, opensOutside: Bool = false) {
+         opensOutside: Bool = false) {
         self.label = label
         self.icon = icon
         self.value = value
-        self.showsPro = showsPro
         self.opensOutside = opensOutside
     }
 
@@ -88,7 +86,6 @@ struct SettingsRow: View {
                 .accessibilityHidden(true)
             Text(label).foregroundColor(store.C.text)
             Spacer(minLength: 8)
-            if showsPro { ProBadge() }
             if let value { Text(value).foregroundColor(store.C.muted) }
             SettingsChevron(opensOutside: opensOutside)
         }

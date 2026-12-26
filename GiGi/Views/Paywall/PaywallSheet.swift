@@ -11,7 +11,6 @@ private let proFeatures: [ProFeature] = [
     ProFeature(icon: "hourglass",              text: "Waiting workflow with follow-up dates"),
     ProFeature(icon: "bell.fill",              text: "Morning brief notification"),
     ProFeature(icon: "chart.bar.fill",         text: "Weekly performance stats"),
-    ProFeature(icon: "mic.fill",               text: "Siri voice integration"),
     ProFeature(icon: "clock.arrow.circlepath", text: "Task history"),
     ProFeature(icon: "infinity",               text: "Unlimited categories"),
     ProFeature(icon: "star.fill",              text: "All future Pro features"),
