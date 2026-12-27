@@ -73,7 +73,7 @@ struct GiGiWidgetView: View {
     private var inline: some View {
         if let next = entry.next {
             Label {
-                Text("\(when(next)) \(entry.snapshot.showNames ? next.title : String(localized: "Task"))")
+                Text("\(when(next)) \(entry.snapshot.showNames ? next.session.title : String(localized: "Task"))")
             } icon: {
                 Image(systemName: "checkmark.circle")
             }
@@ -105,13 +105,13 @@ struct GiGiWidgetView: View {
                 streak
             }
             VStack(alignment: .leading, spacing: 9) {
-                let sessions = Array(entry.upcoming.prefix(3))
-                if sessions.isEmpty {
+                let items = Array(entry.items.prefix(3))
+                if items.isEmpty {
                     nextUp(lines: 2)
                 } else {
-                    ForEach(Array(sessions.enumerated()), id: \.offset) { _, s in
+                    ForEach(Array(items.enumerated()), id: \.offset) { _, s in
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(when(s)).font(.caption2.weight(.bold)).foregroundStyle(C.primary)
+                            Text(when(s)).font(.caption2.weight(.bold)).foregroundStyle(tint(s))
                             title(s).font(.footnote.weight(.semibold)).foregroundStyle(C.text).lineLimit(1)
                         }
                     }
@@ -125,7 +125,7 @@ struct GiGiWidgetView: View {
     @ViewBuilder
     private func nextUp(lines: Int) -> some View {
         if let next = entry.next {
-            Text(when(next)).font(.caption.weight(.bold)).foregroundStyle(C.primary)
+            Text(when(next)).font(.caption.weight(.bold)).foregroundStyle(tint(next))
             title(next).font(.subheadline.weight(.semibold)).foregroundStyle(C.text).lineLimit(lines)
         } else {
             Text(isDone ? "Day complete" : "Nothing booked")
@@ -175,14 +175,18 @@ struct GiGiWidgetView: View {
 
     // MARK: Text
 
-    private func title(_ s: WidgetSnapshot.Session) -> some View {
-        Text(entry.snapshot.showNames ? s.title : String(localized: "Booked task")).privacySensitive()
+    private func title(_ item: WidgetSnapshot.Item) -> some View {
+        Text(entry.snapshot.showNames ? item.session.title : String(localized: "Booked task")).privacySensitive()
     }
 
-    /// "Now", "15:30", "Tomorrow 09:00" or "Fri 09:00". 24-hour, like the app.
-    private func when(_ s: WidgetSnapshot.Session) -> String {
+    private func tint(_ item: WidgetSnapshot.Item) -> Color { item.isLapsed ? C.high : C.primary }
+
+    /// "Now", "3:30 PM", "Lapsed · 3:30 PM", "Tomorrow 9:00 AM" or "Fri 9:00 AM".
+    private func when(_ item: WidgetSnapshot.Item) -> String {
+        let s = item.session
+        let time = ClockTime.label(s.start)
+        if item.isLapsed { return "\(String(localized: "Lapsed")) · \(time)" }
         if s.start <= entry.date { return String(localized: "Now") }
-        let time = Self.timeFmt.string(from: s.start)
         let cal = Calendar.current
         let days = cal.dateComponents([.day], from: cal.startOfDay(for: entry.date), to: cal.startOfDay(for: s.start)).day ?? 0
         switch days {
@@ -196,13 +200,6 @@ struct GiGiWidgetView: View {
     private var spokenProgress: Text {
         Text("Done today: \(day.done). Left today: \(day.remaining). Streak in days: \(day.streak).")
     }
-
-    private static let timeFmt: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "HH:mm"
-        return f
-    }()
 }
 
 private struct TightLabel: LabelStyle {

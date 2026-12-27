@@ -170,9 +170,9 @@ struct WelcomeView: View {
 
     private var dayArt: some View {
         VStack(spacing: 12) {
-            sampleSlot("09:00", "Send invoice", "#1547CC")
-            sampleSlot("11:30", "Call the bank", "#2E7D32")
-            sampleSlot("15:00", "Plan the week", "#9C27B0")
+            sampleSlot(9 * 60, "Send invoice", "#1547CC")
+            sampleSlot(11 * 60 + 30, "Call the bank", "#2E7D32")
+            sampleSlot(15 * 60, "Plan the week", "#9C27B0")
         }
     }
 
@@ -191,9 +191,10 @@ struct WelcomeView: View {
         .shadow(color: .black.opacity(0.08), radius: 10, y: 4)
     }
 
-    private func sampleSlot(_ time: String, _ title: LocalizedStringKey, _ hex: String) -> some View {
+    private func sampleSlot(_ minutes: Int, _ title: LocalizedStringKey, _ hex: String) -> some View {
         HStack(spacing: 14) {
-            Text(verbatim: time).font(.footnote.weight(.bold)).monospacedDigit().foregroundColor(C.muted).fixedSize()
+            Text(verbatim: ClockTime.label(minutes)).font(.footnote.weight(.bold)).monospacedDigit().foregroundColor(C.muted)
+                .frame(width: 70, alignment: .trailing)
             HStack(spacing: 12) {
                 Capsule().fill(Color(hex: hex)).frame(width: 4, height: 34)
                 Text(title).font(.subheadline.weight(.semibold)).foregroundColor(C.text)

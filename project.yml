@@ -18,7 +18,7 @@ targets:
       path: Generated-Info.plist
       properties:
         CFBundleShortVersionString: "1.0.2"
-        CFBundleVersion: "49"
+        CFBundleVersion: "50"
         INAlternativeAppNames:
           - INAlternativeAppName: Gigi
             INAlternativeAppNamePronunciationHint: jee jee
@@ -28,6 +28,8 @@ targets:
           UIColorName: LaunchBackground
           UIImageName: LaunchLogo
         UIStatusBarStyle: UIStatusBarStyleDefault
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [com.johnnassar.GiGi.refresh]
         NSCalendarsFullAccessUsageDescription: "GiGi adds your booked tasks to your calendar and checks your other events so it can warn you about clashes."
         NSMicrophoneUsageDescription: "GiGi uses the microphone to let you dictate tasks by voice."
         NSSpeechRecognitionUsageDescription: "GiGi uses speech recognition to transcribe your voice into task titles and notes."
@@ -56,6 +58,7 @@ targets:
     sources:
       - path: GiGiWidget
       - path: GiGi/Store/WidgetSnapshot.swift
+      - path: GiGi/Store/ClockTime.swift
       - path: GiGi/Models/GTask.swift
       - path: GiGi/Design/DesignTokens.swift
       - path: GiGi/Views/Components/ArtKit.swift
@@ -65,7 +68,7 @@ targets:
       properties:
         CFBundleDisplayName: GiGi
         CFBundleShortVersionString: "1.0.2"
-        CFBundleVersion: "49"
+        CFBundleVersion: "50"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
@@ -91,7 +94,7 @@ targets:
       path: Generated-Mac-Info.plist
       properties:
         CFBundleShortVersionString: "1.0.2"
-        CFBundleVersion: "14"
+        CFBundleVersion: "15"
         INAlternativeAppNames:
           - INAlternativeAppName: Gigi
             INAlternativeAppNamePronunciationHint: jee jee

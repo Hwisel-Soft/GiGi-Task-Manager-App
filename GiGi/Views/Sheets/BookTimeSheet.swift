@@ -63,42 +63,24 @@ struct BookTimeSheet: View {
                             if newVal < minDate { store.bookForm.date = minDate }
                         }
 
-                    // Time picker (24-hour)
+                    // Time picker (12-hour; AM/PM follows the hour)
                     sectionLabel("Time")
                     HStack(spacing: 6) {
                         #if os(iOS)
-                        Picker("Hour", selection: $store.bookForm.hour24) {
-                            ForEach(0..<24, id: \.self) { h in
-                                Text(String(format: "%02d", h)).tag(h)
-                            }
-                        }
-                        .pickerStyle(.wheel)
-                        .frame(width: 90, height: 130)
-                        .clipped()
-                        .accessibilityLabel("Hour")
-
-                        Text(":")
-                            .font(.title.bold())
-                            .foregroundColor(C.text)
-
-                        Picker("Minute", selection: $store.bookForm.minute) {
-                            ForEach([0, 15, 30, 45], id: \.self) { m in
-                                Text(String(format: "%02d", m)).tag(m)
-                            }
-                        }
-                        .pickerStyle(.wheel)
-                        .frame(width: 90, height: 130)
-                        .clipped()
-                        .accessibilityLabel("Minute")
+                        TimeWheel(form: $store.bookForm)
+                            .frame(height: 150)
+                            .clipped()
                         #else
                         // Menus instead of Picker on macOS — SwiftUI Picker drops
                         // tag 0 on macOS, showing the label instead of "00".
-                        Menu(String(format: "%02d", store.bookForm.hour24)) {
+                        Menu(String(ClockTime.hour(store.bookForm.hour24))) {
                             ForEach(0..<24, id: \.self) { h in
-                                Button(String(format: "%02d", h)) { store.bookForm.hour24 = h }
+                                Button("\(ClockTime.hour(h)) \(ClockTime.period(h * 60))") { store.bookForm.hour24 = h }
                             }
                         }
                         .frame(width: 80)
+                        .accessibilityLabel("Hour")
+                        .accessibilityValue("\(ClockTime.hour(store.bookForm.hour24)) \(ClockTime.period(store.bookForm.hour24 * 60))")
 
                         Text(":")
                             .font(.title.bold())
@@ -110,6 +92,12 @@ struct BookTimeSheet: View {
                             }
                         }
                         .frame(width: 80)
+                        .accessibilityLabel("Minute")
+                        .accessibilityValue("\(store.bookForm.minute)")
+
+                        Text(ClockTime.period(store.bookForm.hour24 * 60))
+                            .font(.headline)
+                            .foregroundColor(C.text)
                         #endif
                     }
                     .frame(maxWidth: .infinity)
@@ -242,7 +230,6 @@ struct BookTimeSheet: View {
 
     func externalConflictTimeLabel(_ event: EKEvent) -> String {
         guard let start = event.startDate, let end = event.endDate else { return "" }
-        let f = DateFormatter(); f.dateFormat = "HH:mm"
-        return "\(f.string(from: start)) – \(f.string(from: end))"
+        return "\(ClockTime.label(start)) – \(ClockTime.label(end))"
     }
 }

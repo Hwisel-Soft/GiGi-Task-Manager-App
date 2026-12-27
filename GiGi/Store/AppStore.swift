@@ -60,7 +60,7 @@ struct BookForm {
     var period: String = "PM"
     var duration: String = "1h"
 
-    /// 24-hour view of hour + period, so the UI can drop AM/PM while storage stays unchanged.
+    /// 24-hour view of hour + period, which is how they are stored. Setting it keeps the period right.
     var hour24: Int {
         get { period == "PM" ? (hour == 12 ? 12 : hour + 12) : (hour == 12 ? 0 : hour) }
         set {
@@ -341,6 +341,12 @@ final class AppStore {
         return store
     }
     private static var intentStore: AppStore?
+
+    /// Picks up changes from other devices and passes them to the widget. Writes nothing to iCloud.
+    static func refreshInBackground() {
+        mergeKVStoreIntoDefaults()
+        (instance ?? forIntent()).reloadTasksFromUserDefaults()
+    }
 
     /// The system can suspend us as soon as an intent returns, so don't wait for save()'s debounce.
     /// iCloud is only written if it already holds tasks: its copy wins on the next launch, which would
@@ -683,18 +689,14 @@ final class AppStore {
         return end < start ? end + 12 * 60 : end
     }
 
-    func clock24(_ minutes: Int) -> String {
-        String(format: "%02d:%02d", (minutes / 60) % 24, minutes % 60)
-    }
-
     func startTimeLabel(_ task: GTask) -> String? {
         guard task.startTime != nil, task.period != nil else { return nil }
-        return clock24(timeToMinutes(task.startTime, task.period))
+        return ClockTime.label(timeToMinutes(task.startTime, task.period))
     }
 
     func timeRangeLabel(_ task: GTask, separator: String = " – ") -> String? {
-        guard let start = startTimeLabel(task), task.endTime != nil else { return nil }
-        return start + separator + clock24(endTimeMinutes(task))
+        guard task.startTime != nil, task.period != nil, task.endTime != nil else { return nil }
+        return ClockTime.range(timeToMinutes(task.startTime, task.period), endTimeMinutes(task), separator: separator)
     }
 
     func categoryColor(_ name: String) -> Color {
@@ -1094,12 +1096,7 @@ final class AppStore {
         return calendarSvc.externalEventsConflicting(start: start, end: end).first
     }
 
-    var morningTimeLabel: String {
-        let h = morningHour % 12 == 0 ? 12 : morningHour % 12
-        let m = String(format: "%02d", morningMinute)
-        let period = morningHour < 12 ? "AM" : "PM"
-        return "\(h):\(m) \(period)"
-    }
+    var morningTimeLabel: String { ClockTime.label(morningHour * 60 + morningMinute) }
 
     func requestBadgePermissionIfNeeded() async {
         let status = await notifSvc.authorizationStatus()
@@ -1183,12 +1180,7 @@ final class AppStore {
 
     // MARK: Weekly Stats Notification
 
-    var weeklyTimeLabel: String {
-        let h = weeklyHour % 12 == 0 ? 12 : weeklyHour % 12
-        let m = String(format: "%02d", weeklyMinute)
-        let period = weeklyHour < 12 ? "AM" : "PM"
-        return "\(h):\(m) \(period)"
-    }
+    var weeklyTimeLabel: String { ClockTime.label(weeklyHour * 60 + weeklyMinute) }
 
     static let weekdayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 

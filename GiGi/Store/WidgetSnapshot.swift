@@ -30,8 +30,42 @@ struct WidgetSnapshot: Codable, Equatable {
         days.last { $0.start <= date } ?? Day(start: date, done: 0, remaining: 0, streak: 0)
     }
 
-    /// Sessions under way or still to come.
-    func upcoming(at date: Date) -> [Session] { sessions.filter { $0.end > date } }
+    struct Item: Equatable {
+        let session: Session
+        let isLapsed: Bool
+    }
+
+    /// Every open session, today's first: under way or coming up, then lapsed, then later days.
+    func items(at date: Date) -> [Item] {
+        let cal = Calendar.current
+        let tomorrow = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: date))!
+        let open = sessions
+            .map { s in Item(session: Self.rolled(s, to: date), isLapsed: Self.rolled(s, to: date).end <= date) }
+            .sorted { $0.session.start < $1.session.start }
+        let today = open.filter { $0.session.start < tomorrow }
+        return today.filter { !$0.isLapsed } + today.filter(\.isLapsed) + open.filter { $0.session.start >= tomorrow }
+    }
+
+    /// When what's shown changes: a session starts or ends, on its own day or once rolled to a later one, or a day begins.
+    func changes(after date: Date) -> [Date] {
+        var dates = Set(days.map(\.start))
+        for s in sessions {
+            dates.formUnion([s.start, s.end])
+            for day in days where day.start > s.start {
+                let r = Self.rolled(s, to: day.start)
+                dates.formUnion([r.start, r.end])
+            }
+        }
+        return dates.filter { $0 > date }.sorted()
+    }
+
+    /// The app moves an unfinished session to the same time today when it's next opened. Until then, do the same here.
+    private static func rolled(_ s: Session, to date: Date) -> Session {
+        let cal = Calendar.current
+        let late = cal.dateComponents([.day], from: cal.startOfDay(for: s.start), to: cal.startOfDay(for: date)).day ?? 0
+        guard late > 0, let start = cal.date(byAdding: .day, value: late, to: s.start) else { return s }
+        return Session(title: s.title, start: start, end: start.addingTimeInterval(s.end.timeIntervalSince(s.start)))
+    }
 
     // MARK: Storage
 

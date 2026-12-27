@@ -24,8 +24,8 @@ struct Entry: TimelineEntry {
     let snapshot: WidgetSnapshot
 
     var day: WidgetSnapshot.Day { snapshot.day(at: date) }
-    var upcoming: [WidgetSnapshot.Session] { snapshot.upcoming(at: date) }
-    var next: WidgetSnapshot.Session? { upcoming.first }
+    var items: [WidgetSnapshot.Item] { snapshot.items(at: date) }
+    var next: WidgetSnapshot.Item? { items.first }
 }
 
 struct Provider: TimelineProvider {
@@ -39,11 +39,7 @@ struct Provider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
         let snapshot = WidgetSnapshot.load()
         let now = Date.now
-        let changes = Set(snapshot.sessions.flatMap { [$0.start, $0.end] } + snapshot.days.map(\.start))
-            .filter { $0 > now }
-            .sorted()
-            .prefix(40)
-        let entries = ([now] + changes).map { Entry(date: $0, snapshot: snapshot) }
+        let entries = ([now] + snapshot.changes(after: now).prefix(40)).map { Entry(date: $0, snapshot: snapshot) }
         completion(Timeline(entries: entries, policy: .atEnd))
     }
 }

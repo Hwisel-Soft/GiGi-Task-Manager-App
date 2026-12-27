@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(iOS)
+import BackgroundTasks
+#endif
 
 @main
 struct GiGiApp: App {
@@ -13,6 +16,9 @@ struct GiGiApp: App {
                 .preferredColorScheme(store.darkMode ? .dark : .light)
                 .dynamicTypeSize(.xSmall ... .xxLarge)
         }
+        #if os(iOS)
+        .backgroundTask(.appRefresh(BackgroundRefresh.id)) { await BackgroundRefresh.run() }
+        #endif
         #if os(macOS)
         .defaultSize(width: 1000, height: 760)
         .commands {
@@ -25,6 +31,25 @@ struct GiGiApp: App {
         #endif
     }
 }
+
+#if os(iOS)
+/// iOS runs this now and then while GiGi is closed, so tasks changed on another device reach the widget.
+/// It only reads iCloud; nothing is sent.
+enum BackgroundRefresh {
+    static let id = "com.johnnassar.GiGi.refresh"
+
+    static func schedule() {
+        let request = BGAppRefreshTaskRequest(identifier: id)
+        request.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
+        try? BGTaskScheduler.shared.submit(request)
+    }
+
+    @MainActor static func run() {
+        schedule()
+        AppStore.refreshInBackground()
+    }
+}
+#endif
 
 struct RootView: View {
     @Environment(AppStore.self) var store
@@ -80,6 +105,12 @@ struct RootView: View {
             store.reloadTasksFromUserDefaults()
         }
         .onChange(of: scenePhase) { _, phase in
+            #if os(iOS)
+            if phase == .background {
+                store.updateWidget(force: true)
+                BackgroundRefresh.schedule()
+            }
+            #endif
             if phase == .active {
                 AppStore.mergeKVStoreIntoDefaults()
                 store.reloadTasksFromUserDefaults()

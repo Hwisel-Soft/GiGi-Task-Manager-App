@@ -36,9 +36,10 @@ extension AppStore {
         return WidgetSnapshot(sessions: sessions, days: days, showNames: widgetShowsNames)
     }
 
-    func updateWidget() {
+    /// `force` redraws the widget even if nothing changed, in case iOS skipped an earlier update.
+    func updateWidget(force: Bool = false) {
         #if os(iOS)
-        if widgetSnapshot.store() { WidgetCenter.shared.reloadAllTimelines() }
+        if widgetSnapshot.store() || force { WidgetCenter.shared.reloadAllTimelines() }
         #endif
     }
 }
