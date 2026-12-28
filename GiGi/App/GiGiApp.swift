@@ -105,6 +105,7 @@ struct RootView: View {
             store.reloadTasksFromUserDefaults()
         }
         .onChange(of: scenePhase) { _, phase in
+            if phase == .background { store.flushPendingSave() }
             #if os(iOS)
             if phase == .background {
                 store.updateWidget(force: true)

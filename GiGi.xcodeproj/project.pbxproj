@@ -61,6 +61,7 @@
 		60BB8597178233E3CE583C08 /* AddTaskIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18BA4C279BDC57A2103DEE6C /* AddTaskIntent.swift */; };
 		635511FAF6D43E908112B2C2 /* TaskDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FB4A1EE6E512439E3F7A83F /* TaskDetailView.swift */; };
 		6518AC3078ECE662F8177C09 /* CalendarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15408D98CBFB22B8D3105BF7 /* CalendarView.swift */; };
+		6664FCA8BBDCDCBA9FCC965E /* TaskMerge.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7428FE60E6B17C9E310A229 /* TaskMerge.swift */; };
 		68C24B7F87FB8D8F484B8B57 /* WaitingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E07907259B486151E950DC08 /* WaitingView.swift */; };
 		6AFA83CE5EDDABFB4C76F471 /* DesignTokens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D1685AC7F1AD92BDB87EDCD /* DesignTokens.swift */; };
 		6BCF21450333707A690F3F54 /* PlatformHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6BB13ED33EA9DC2F7A30916 /* PlatformHelpers.swift */; };
@@ -93,6 +94,7 @@
 		AC9E5F5BE86A0D31FFC20DAC /* HorizontalPan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 422E71F12AB3A06DAEA9E7CB /* HorizontalPan.swift */; };
 		B072607BF674DBDCF2F6B6B7 /* GiGiShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83D4B5A7346D71C784DD0EAC /* GiGiShortcuts.swift */; };
 		B779BA503BC99E8807F51897 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = D1ADBB835FA62AACB9ABB715 /* Localizable.xcstrings */; };
+		BC6A8D2557EB92DBA3ED5895 /* TaskMerge.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7428FE60E6B17C9E310A229 /* TaskMerge.swift */; };
 		BF7280467AA986A39FF61100 /* CalendarSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A58419A1268D09D6E757CE9 /* CalendarSyncService.swift */; };
 		C0DF7614EC44AB9B12FE3BFF /* GTask.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6E2CBAAC4C35BA19936597F /* GTask.swift */; };
 		C5A2D6DE03DE277AE536375E /* CalDay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 855C7C134174B53AEF31901E /* CalDay.swift */; };
@@ -181,6 +183,7 @@
 		AC59BD98258EB299E005AEE3 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B2448FD029C753AAE8ED97BC /* SettingsComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsComponents.swift; sourceTree = "<group>"; };
 		B843B6AAB8E1114C3E21B018 /* GiGiMac.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GiGiMac.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		C7428FE60E6B17C9E310A229 /* TaskMerge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskMerge.swift; sourceTree = "<group>"; };
 		C7C879B607EBA2440BBFB67A /* WidgetSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetSnapshot.swift; sourceTree = "<group>"; };
 		CFC7A60BA2CE23B7F4C50781 /* TasksView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TasksView.swift; sourceTree = "<group>"; };
 		D1ADBB835FA62AACB9ABB715 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
@@ -322,6 +325,7 @@
 				3F73300409AC9CA3A6AA86D6 /* ClockTime.swift */,
 				A09A72820C7EDF45CD007C15 /* ProgressStats.swift */,
 				058DB3B3DA8101FD5C8A5200 /* SubscriptionStore.swift */,
+				C7428FE60E6B17C9E310A229 /* TaskMerge.swift */,
 				C7C879B607EBA2440BBFB67A /* WidgetSnapshot.swift */,
 			);
 			path = Store;
@@ -662,6 +666,7 @@
 				635511FAF6D43E908112B2C2 /* TaskDetailView.swift in Sources */,
 				56E3DEA9433DCB5A0AFF0AB3 /* TaskEntity.swift in Sources */,
 				DB3C08585F420AC119F4ED46 /* TaskIntents.swift in Sources */,
+				BC6A8D2557EB92DBA3ED5895 /* TaskMerge.swift in Sources */,
 				D731E086C2E8939E026A8EA4 /* TasksView.swift in Sources */,
 				2C84BC7A68F435B9F2981A73 /* TimeWheel.swift in Sources */,
 				4BDEF7752A34A2D885E71316 /* WaitingSheet.swift in Sources */,
@@ -714,6 +719,7 @@
 				78A6042848BD316CA53300C9 /* TaskDetailView.swift in Sources */,
 				8BA0455C2F29C0FADE9C43F8 /* TaskEntity.swift in Sources */,
 				03DA91340E48215090A72B08 /* TaskIntents.swift in Sources */,
+				6664FCA8BBDCDCBA9FCC965E /* TaskMerge.swift in Sources */,
 				07C958060F947794B978068E /* TasksView.swift in Sources */,
 				74654690EEBD08564B36318A /* TimeWheel.swift in Sources */,
 				44B159555D5A036314AD121D /* WaitingSheet.swift in Sources */,

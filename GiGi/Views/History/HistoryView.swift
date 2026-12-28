@@ -55,7 +55,7 @@ struct HistoryView: View {
                 emptyState(emoji: "✅", title: "Nothing completed yet.", sub: "Mark a task done to see it here.")
             } else {
                 VStack(spacing: 10) {
-                    ForEach(store.completedTasks) { task in
+                    ForEach(store.completedHistory) { task in
                         historyCard(task, isCompleted: true)
                     }
                 }
@@ -72,7 +72,7 @@ struct HistoryView: View {
                 emptyState(emoji: "🗑", title: "Nothing deleted.", sub: "Deleted tasks appear here.")
             } else {
                 VStack(spacing: 10) {
-                    ForEach(store.deletedTasks) { task in
+                    ForEach(store.deletedHistory) { task in
                         historyCard(task, isCompleted: false)
                     }
                 }

@@ -37,4 +37,5 @@ struct GTask: Identifiable, Codable {
     var bookedDate: String?   // ISO8601 date "2026-09-01" for EventKit reconstruction
     var createdDate: String?  // ISO8601 date task was first added
     var autoRolled: Bool?    // true when system rolled forward past a missed date
+    var modifiedAt: Double?  // when the user last changed it (seconds since 1970); decides which device's copy wins
 }

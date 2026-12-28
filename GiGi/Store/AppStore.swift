@@ -296,12 +296,24 @@ final class AppStore {
         saveSideEffectsTask?.cancel()
         saveSideEffectsTask = Task {
             do { try await Task.sleep(for: .seconds(1.5)) } catch { return }
-            updateBadge()
-            scheduleMorningNotification()
-            scheduleWeeklyStatsNotification()
-            pushToKVStore()
-            GiGiShortcuts.updateAppShortcutParameters()
+            runSaveSideEffects()
         }
+    }
+
+    private func runSaveSideEffects() {
+        saveSideEffectsTask = nil
+        updateBadge()
+        scheduleMorningNotification()
+        scheduleWeeklyStatsNotification()
+        pushToKVStore()
+        GiGiShortcuts.updateAppShortcutParameters()
+    }
+
+    /// Does the delayed part of save() now. The system can suspend or end the app once it's in the background.
+    func flushPendingSave() {
+        guard let pending = saveSideEffectsTask else { return }
+        pending.cancel()
+        runSaveSideEffects()
     }
 
     func updateBadge() {
@@ -349,11 +361,11 @@ final class AppStore {
     }
 
     /// The system can suspend us as soon as an intent returns, so don't wait for save()'s debounce.
-    /// iCloud is only written if it already holds tasks: its copy wins on the next launch, which would
-    /// undo a task completed by voice. If it holds none yet, pushing could replace tasks that another
-    /// device has and this one hasn't received.
+    /// iCloud is only written if it already holds tasks. If it holds none yet, pushing could replace tasks
+    /// that another device has and this one hasn't received.
     func finishIntent() {
         saveSideEffectsTask?.cancel()
+        saveSideEffectsTask = nil
         updateBadge()
         scheduleMorningNotification()
         scheduleWeeklyStatsNotification()
@@ -363,12 +375,11 @@ final class AppStore {
     @discardableResult
     func quickAdd(title: String) -> GTask {
         let task = GTask(
-            id: nextId, title: title, priority: defaultPriority, state: .unscheduled, age: 0,
+            id: takeTaskId(), title: title, priority: defaultPriority, state: .unscheduled, age: 0,
             category: defaultCategory, notes: "", waitingDays: 0, duration: defaultDuration,
-            createdDate: CalDay.iso(CalDay.today)
+            createdDate: CalDay.iso(CalDay.today), modifiedAt: Date().timeIntervalSince1970
         )
         tasks.append(task)
-        nextId += 1
         save()
         return task
     }
@@ -394,6 +405,14 @@ final class AppStore {
         return (start, conflict)
     }
 
+    /// Numbers new tasks from the clock. Counting up gave tasks added on two devices at about the same
+    /// time one number, and the merge then kept only one of them.
+    private func takeTaskId() -> Int {
+        let id = max(nextId, Int(Date().timeIntervalSince1970))
+        nextId = id + 1
+        return id
+    }
+
     // MARK: iCloud Key-Value Sync
 
     private static let kvSyncKeys = [
@@ -414,19 +433,13 @@ final class AppStore {
 
         let kvNextId = Int(kvs.longLong(forKey: "gigi.nextId"))
 
-        // Tasks: iCloud wins for shared task IDs; preserve local-only real tasks (ID >= 11).
-        // IDs 1-10 are the sample tasks older versions started with, and are never merged from local into iCloud data.
-        // This lets completions/edits sync while keeping tasks added via Siri offline.
+        // Tasks: the copy changed last wins; local-only tasks are kept. See TaskMerge.
         if kvs.object(forKey: "gigi.tasks") != nil {
             let icloudTasks = kvs.data(forKey: "gigi.tasks")
                 .flatMap { try? decoder.decode([GTask].self, from: $0) } ?? []
             let localTasks = ud.data(forKey: "gigi.tasks")
                 .flatMap { try? decoder.decode([GTask].self, from: $0) } ?? []
-            let icloudIds = Set(icloudTasks.map { $0.id })
-            var merged = icloudTasks
-            for task in localTasks where !icloudIds.contains(task.id) && task.id >= 11 {
-                merged.append(task)
-            }
+            let merged = TaskMerge.merge(local: localTasks, cloud: icloudTasks, keepLocalOnTie: false)
             if let d = try? encoder.encode(merged) { ud.set(d, forKey: "gigi.tasks") }
             ud.set(max(ud.integer(forKey: "gigi.nextId"), kvNextId), forKey: "gigi.nextId")
         }
@@ -468,6 +481,12 @@ final class AppStore {
             let age = Date().timeIntervalSince1970 - ud.double(forKey: "gigi.installedAt")
             guard !tasks.isEmpty, age > 600 else { return }
         }
+        // Another device may have changed tasks since we last read iCloud. Send the combined list, not just ours.
+        if let cloud = AppStore.cloudTasks() {
+            tasks = TaskMerge.merge(local: tasks, cloud: cloud, keepLocalOnTie: true)
+            if let d = try? JSONEncoder().encode(tasks) { ud.set(d, forKey: "gigi.tasks") }
+            updateWidget()
+        }
         if let d = ud.data(forKey: "gigi.tasks") { kvs.set(d, forKey: "gigi.tasks") }
         if let d = ud.data(forKey: "gigi.categories") { kvs.set(d, forKey: "gigi.categories") }
         kvs.set(ud.bool(forKey: "gigi.darkMode"), forKey: "gigi.darkMode")
@@ -490,6 +509,11 @@ final class AppStore {
         kvs.synchronize()
     }
 
+    private static func cloudTasks() -> [GTask]? {
+        NSUbiquitousKeyValueStore.default.data(forKey: "gigi.tasks")
+            .flatMap { try? JSONDecoder().decode([GTask].self, from: $0) }
+    }
+
     private func setupKVStoreSync() {
         NotificationCenter.default.addObserver(
             forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
@@ -502,6 +526,10 @@ final class AppStore {
             MainActor.assumeIsolated {
                 AppStore.mergeKVStoreIntoDefaults()
                 self.reloadFromKVStore()
+                // An out-of-date device can replace iCloud's list. Put back anything newer that we have.
+                if let cloud = AppStore.cloudTasks(), TaskMerge.hasNews(local: self.tasks, cloud: cloud) {
+                    self.pushToKVStore()
+                }
             }
         }
     }
@@ -646,6 +674,26 @@ final class AppStore {
     var completedTasks: [GTask] { tasks.filter { $0.state == .completed } }
     var deletedTasks: [GTask] { tasks.filter { $0.state == .deleted } }
 
+    /// For the History screen, latest first.
+    var completedHistory: [GTask] {
+        let f = DateFormatter(); f.timeStyle = .short
+        return completedTasks
+            .map { (task: $0, day: historyDay($0.completedDateLabel),
+                    time: $0.completedTime.flatMap(f.date(from:)) ?? .distantPast, changed: $0.modifiedAt ?? 0) }
+            .sorted { ($0.day, $0.time, $0.changed) > ($1.day, $1.time, $1.changed) }
+            .map(\.task)
+    }
+    var deletedHistory: [GTask] {
+        deletedTasks.sorted {
+            (historyDay($0.deletedDateLabel), $0.modifiedAt ?? 0) > (historyDay($1.deletedDateLabel), $1.modifiedAt ?? 0)
+        }
+    }
+    /// Old sample tasks hold a word such as "Yesterday" in place of a date. They sort last.
+    private func historyDay(_ label: String?) -> String {
+        guard let label, label.first?.isNumber == true else { return "" }
+        return label
+    }
+
     func isFollowUpDue(_ task: GTask) -> Bool {
         guard let s = task.followUpDate else { return false }
         let f = ISO8601DateFormatter.localDate()
@@ -712,6 +760,7 @@ final class AppStore {
     private func update(_ id: Int, _ fn: (inout GTask) -> Void) {
         guard let i = tasks.firstIndex(where: { $0.id == id }) else { return }
         fn(&tasks[i])
+        tasks[i].modifiedAt = Date().timeIntervalSince1970
         save()
     }
 
@@ -890,7 +939,7 @@ final class AppStore {
         guard !title.isEmpty else { return }
         let isoToday = { let f = ISO8601DateFormatter.localDate(); f.formatOptions = [.withFullDate]; return f.string(from: Date()) }()
         let t = GTask(
-            id: nextId,
+            id: takeTaskId(),
             title: title,
             priority: addForm.priority,
             state: .unscheduled,
@@ -903,10 +952,10 @@ final class AppStore {
             waitingOn: nil, waitingNote: nil, followUpDate: nil,
             waitingDays: 0, completedTime: nil, completedDateLabel: nil, deletedDateLabel: nil,
             duration: addForm.duration,
-            createdDate: isoToday
+            createdDate: isoToday,
+            modifiedAt: Date().timeIntervalSince1970
         )
         tasks.append(t)
-        nextId += 1
         showAddTask = false
         addForm = AddForm()
         addForm.category = defaultCategory
@@ -1053,6 +1102,7 @@ final class AppStore {
             if let old = oldName, old != name {
                 for i in tasks.indices where tasks[i].category == old {
                     tasks[i].category = name
+                    tasks[i].modifiedAt = Date().timeIntervalSince1970
                 }
                 if defaultCategory == old { defaultCategory = name }
             }
@@ -1070,7 +1120,10 @@ final class AppStore {
         let catName = categories.first(where: { $0.id == id })?.name
         categories.removeAll(where: { $0.id == id })
         if let n = catName {
-            for i in tasks.indices where tasks[i].category == n { tasks[i].category = "" }
+            for i in tasks.indices where tasks[i].category == n {
+                tasks[i].category = ""
+                tasks[i].modifiedAt = Date().timeIntervalSince1970
+            }
             if defaultCategory == n { defaultCategory = "" }
         }
         showCategorySheet = false
