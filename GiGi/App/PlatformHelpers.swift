@@ -80,3 +80,12 @@ func gigiHaptic(_ kind: GHaptic) {
     NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .default)
     #endif
 }
+
+/// Opens GiGi's notification settings, for someone who has turned notifications off.
+@MainActor func gigiOpenNotificationSettings() {
+    #if os(iOS)
+    if let url = URL(string: UIApplication.openNotificationSettingsURLString) { gigiOpenURL(url) }
+    #else
+    if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") { gigiOpenURL(url) }
+    #endif
+}

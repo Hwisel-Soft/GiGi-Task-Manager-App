@@ -14,6 +14,7 @@ struct TasksView: View {
 
     @State private var filter: TaskFilter = .all
     @State private var sort: TaskSort = .priority
+    @State private var hasSetSort = false
     @State private var showSortSheet = false
     @State private var lapsedExpanded = true
     @State private var scheduledExpanded = true
@@ -75,7 +76,7 @@ struct TasksView: View {
                             ForEach(rows) { task in
                                 TaskCardView(task: task, showStateBadge: true)
                             }
-                            if rows.isEmpty { emptyState }
+                            if rows.isEmpty && !showsSectionAbove { emptyState }
                         }
                     }
                     .padding(.horizontal, 24)
@@ -86,7 +87,11 @@ struct TasksView: View {
             }
             .background(C.bg)
             .hideNavigationBar()
-            .onAppear { sort = store.defaultTaskSort }
+            .onAppear {
+                // Only once, or coming back from a task would undo the sort just picked.
+                if !hasSetSort { sort = store.defaultTaskSort; hasSetSort = true }
+            }
+            .onChange(of: store.defaultTaskSort) { _, new in sort = new }
 
             Button { store.openAddTask() } label: {
                 ZStack {
@@ -133,7 +138,7 @@ struct TasksView: View {
                 ForEach(unscheduled) { TaskCardView(task: $0, showStateBadge: true) }
             }
         }
-        if scheduled.isEmpty && unscheduled.isEmpty && store.waitingTasks.isEmpty { emptyState }
+        if hasNoOpenTasks { emptyState }
     }
 
     @ViewBuilder
@@ -153,10 +158,10 @@ struct TasksView: View {
         switch filter {
         case .all:
             base = store.tasks.filter { $0.state == .booked || $0.state == .unscheduled || $0.state == .waiting }
-        case .lapsed: base = store.lapsedTasks
+        case .lapsed: base = [] // Already listed in the Lapsed section, which shows with every filter.
         case .scheduled: base = store.scheduledTasks
         case .unscheduled: base = store.unscheduledTasks
-        case .waiting: base = store.waitingTasks
+        case .waiting: base = store.waitingTasks.filter { !store.isFollowUpDue($0) } // Those are under Follow Up Due.
         }
         return applySorting(base)
     }
@@ -175,7 +180,10 @@ struct TasksView: View {
             case .scheduledDate:
                 let aHas = a.bookedDate != nil, bHas = b.bookedDate != nil
                 if aHas != bHas { return aHas }
-                if aHas { return (a.bookedDate ?? "") < (b.bookedDate ?? "") }
+                if aHas {
+                    return (a.bookedDate ?? "", store.timeToMinutes(a.startTime, a.period))
+                        < (b.bookedDate ?? "", store.timeToMinutes(b.startTime, b.period))
+                }
                 return (pOrd[a.priority] ?? 1) < (pOrd[b.priority] ?? 1)
             case .dateAdded:
                 return (a.createdDate ?? "9999-99-99") < (b.createdDate ?? "9999-99-99")
@@ -215,6 +223,7 @@ struct TasksView: View {
                     .foregroundColor(isExpanded ? C.muted : C.sub)
             }
             .frame(minHeight: 44)
+            .contentShape(Rectangle())
             .padding(.vertical, isExpanded ? 4 : 12)
             .padding(.horizontal, isExpanded ? 0 : 14)
             .background {
@@ -229,7 +238,29 @@ struct TasksView: View {
         .padding(.top, 4)
     }
 
+    private var hasNoOpenTasks: Bool {
+        store.scheduledTasks.isEmpty && store.lapsedTasks.isEmpty && store.unscheduledTasks.isEmpty && store.waitingTasks.isEmpty
+    }
+
+    /// The chosen filter's tasks are all in the Lapsed or Follow Up Due section at the top.
+    private var showsSectionAbove: Bool {
+        (filter == .lapsed && !store.lapsedTasks.isEmpty) || (filter == .waiting && !store.waitingTasks.isEmpty)
+    }
+
+    @ViewBuilder
     var emptyState: some View {
+        if hasNoOpenTasks {
+            allClearState
+        } else {
+            Text("No tasks here")
+                .font(.callout)
+                .foregroundColor(C.muted)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 40)
+        }
+    }
+
+    var allClearState: some View {
         let doneToday = store.dayProgress.done
         return VStack(spacing: 12) {
             if doneToday > 0 { ArtBadge.celebrate() } else { ArtBadge.fresh() }
@@ -257,6 +288,7 @@ struct TasksView: View {
                 Image(systemName: "exclamationmark.circle.fill")
                     .font(.caption2)
                     .foregroundColor(C.high)
+                    .accessibilityHidden(true)
                 Text("FOLLOW UP DUE")
                     .font(.caption2.bold())
                     .foregroundColor(C.high)
@@ -314,6 +346,7 @@ struct TasksView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 24)
                 .padding(.bottom, 8)
+            ScrollView {
             ForEach(TaskSort.allCases, id: \.self) { s in
                 Button {
                     sort = s
@@ -336,10 +369,10 @@ struct TasksView: View {
                 .buttonStyle(.plain)
                 Divider().background(C.border).padding(.horizontal, 24)
             }
-            Spacer()
+            }
         }
         .background(C.card)
-        .presentationDetents([.fraction(0.35)])
+        .presentationDetents([.height(330)]) // A share of the screen cut the list off on small iPhones.
         .presentationDragIndicator(.hidden)
         .presentationBackground(C.card)
     }

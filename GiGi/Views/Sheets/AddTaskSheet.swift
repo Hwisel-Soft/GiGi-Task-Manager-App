@@ -4,7 +4,6 @@ import Speech
 struct AddTaskSheet: View {
     @Environment(AppStore.self) var store
     private var C: GColors { store.C }
-    private let durations = ["15m", "30m", "45m", "1h", "2h"]
 
     @State private var speechRec = SpeechRecognizer()
     @State private var titleSnapshot = ""
@@ -75,7 +74,7 @@ struct AddTaskSheet: View {
                     )
                     .clipShape(RoundedRectangle(cornerRadius: 14))
 
-                    if store.addForm.title.trimmingCharacters(in: .whitespaces).isEmpty {
+                    if titleIsBlank {
                         Text("Enter a title to add the task")
                             .font(.caption)
                             .foregroundColor(C.muted)
@@ -87,73 +86,18 @@ struct AddTaskSheet: View {
                     PriorityPickerView(selected: $store.addForm.priority, C: C)
 
                     // Duration — hidden when adding directly from the calendar (BookTimeSheet shows it)
-                    if !store.calendarAddMode {
+                    if store.calendarAddDay == nil {
                         label("Duration")
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(durations, id: \.self) { d in
-                                    Button { store.addForm.duration = d } label: {
-                                        Text(d)
-                                            .font(.callout.weight(.semibold))
-                                            .foregroundColor(store.addForm.duration == d ? C.primary : C.text)
-                                            .padding(.horizontal, 14)
-                                            .padding(.vertical, 8)
-                                            .background(store.addForm.duration == d ? C.primaryLight : C.card)
-                                            .overlay(
-                                                RoundedRectangle(cornerRadius: 10)
-                                                    .stroke(store.addForm.duration == d ? C.primary : C.border, lineWidth: 1.5)
-                                            )
-                                            .clipShape(RoundedRectangle(cornerRadius: 10))
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }
-                        }
+                        DurationChips(selected: $store.addForm.duration)
                     }
 
                     // Category
                     label("Category")
-                    categoryPicker
+                    CategoryChips(selected: $store.addForm.category)
 
                     // Deadline
                     label("Deadline (optional)")
-                    if store.addForm.deadline.isEmpty {
-                        Button {
-                            let f = ISO8601DateFormatter.localDate(); f.formatOptions = [.withFullDate]
-                            store.addForm.deadline = f.string(from: Date())
-                        } label: {
-                            HStack {
-                                Image(systemName: "plus.circle").foregroundColor(C.primary)
-                                Text("Add deadline")
-                                    .font(.callout)
-                                    .foregroundColor(C.primary)
-                                Spacer()
-                            }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 12)
-                            .background(C.card)
-                            .overlay(RoundedRectangle(cornerRadius: 12).stroke(C.border, lineWidth: 1.5))
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
-                        }
-                        .buttonStyle(.plain)
-                    } else {
-                        HStack {
-                            DatePicker("", selection: deadlineBinding, in: Date()..., displayedComponents: .date)
-                                .datePickerStyle(.compact)
-                                .labelsHidden()
-                                .tint(C.primary)
-                            Spacer()
-                            Button { store.addForm.deadline = "" } label: {
-                                Image(systemName: "xmark.circle.fill").foregroundColor(C.muted)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .background(C.card)
-                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(C.primary, lineWidth: 1.5))
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                    }
+                    DeadlineField(deadline: $store.addForm.deadline)
 
                     // Notes
                     label("Notes")
@@ -201,7 +145,7 @@ struct AddTaskSheet: View {
                             .clipShape(RoundedRectangle(cornerRadius: 18))
                     }
                     .buttonStyle(.plain)
-                    .disabled(store.addForm.title.isEmpty)
+                    .disabled(titleIsBlank)
                     #endif
                 }
                 .padding(24)
@@ -233,6 +177,8 @@ struct AddTaskSheet: View {
         .onDisappear { speechRec.stop() }
     }
 
+    private var titleIsBlank: Bool { store.addForm.title.trimmingCharacters(in: .whitespaces).isEmpty }
+
     private func handleMicTap() async {
         if speechRec.isRecording {
             speechRec.stop()
@@ -254,65 +200,11 @@ struct AddTaskSheet: View {
         }
     }
 
-    private var deadlineBinding: Binding<Date> {
-        Binding(
-            get: {
-                let f = ISO8601DateFormatter.localDate(); f.formatOptions = [.withFullDate]
-                return f.date(from: store.addForm.deadline) ?? Date()
-            },
-            set: { d in
-                let f = ISO8601DateFormatter.localDate(); f.formatOptions = [.withFullDate]
-                store.addForm.deadline = f.string(from: d)
-            }
-        )
-    }
-
     @ViewBuilder var addButtonBg: some View {
-        if store.addForm.title.isEmpty {
+        if titleIsBlank {
             C.border
         } else {
             LinearGradient(colors: [C.primary, C.primaryDark], startPoint: .leading, endPoint: .trailing)
-        }
-    }
-
-    var categoryPicker: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                // None chip
-                let noneSelected = store.addForm.category.isEmpty
-                Button { store.addForm.category = "" } label: {
-                    Text("None")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundColor(noneSelected ? C.primary : C.muted)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .background(noneSelected ? C.primaryLight : C.card)
-                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(noneSelected ? C.primary : C.border, lineWidth: 1.5))
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("No category")
-                .accessibilityAddTraits(noneSelected ? [.isSelected] : [])
-
-                ForEach(store.categories) { cat in
-                    let selected = store.addForm.category == cat.name
-                    Button { store.addForm.category = cat.name } label: {
-                        HStack(spacing: 6) {
-                            Circle().fill(Color(hex: cat.color)).frame(width: 8, height: 8)
-                            Text(cat.name)
-                                .font(.footnote.weight(.semibold))
-                                .foregroundColor(selected ? C.primary : C.text)
-                        }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .background(selected ? C.primaryLight : C.card)
-                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(selected ? C.primary : C.border, lineWidth: 1.5))
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(selected ? [.isSelected] : [])
-                }
-            }
         }
     }
 

@@ -41,7 +41,7 @@ extension AppStore {
 
     func startDate(of task: GTask) -> Date? {
         guard task.startTime != nil, task.period != nil else { return nil }
-        let day = task.bookedDate.flatMap { ISO8601DateFormatter.localDate().date(from: $0) } ?? Date()
+        let day = task.bookedDate.flatMap { ISO8601DateFormatter.localDate().date(from: $0) } ?? Env.now
         let mins = timeToMinutes(task.startTime, task.period)
         return Calendar.current.date(bySettingHour: mins / 60, minute: mins % 60, second: 0, of: day)
     }

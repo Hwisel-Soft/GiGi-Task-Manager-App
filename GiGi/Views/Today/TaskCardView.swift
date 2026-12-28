@@ -101,13 +101,17 @@ struct TaskCardView: View {
                             .foregroundColor(store.isLapsed(task) ? C.high : C.primary)
                             .fontWeight(.semibold)
                     }
-                    if task.age > 0 {
+                    if let days = task.carriedDays, days > 0 {
                         Text("·").foregroundColor(C.border)
-                        Text("\(task.age)d").foregroundColor(C.med).bold()
+                        Text("\(days)d").foregroundColor(C.med).bold()
                     }
                     if let dl = task.deadline, daysUntilDeadline(dl) <= 3 {
                         Text("·").foregroundColor(C.border)
-                        Text("Due \(formattedDeadline(dl))").foregroundColor(C.high).bold()
+                        if daysUntilDeadline(dl) < 0 {
+                            Text("Was due \(scheduledDateLabel(dl))").foregroundColor(C.high).bold()
+                        } else {
+                            Text("Due \(formattedDeadline(dl))").foregroundColor(C.high).bold()
+                        }
                     }
                     if !task.category.isEmpty {
                         Text("·").foregroundColor(C.border)
@@ -232,7 +236,7 @@ struct TaskCardView: View {
         if let range = store.timeRangeLabel(task, separator: " to ") {
             parts.append("Scheduled \(range)")
         }
-        if task.age > 0 { parts.append("Carried \(task.age) days") }
+        if let days = task.carriedDays, days > 0 { parts.append("Carried \(days) day\(days == 1 ? "" : "s")") }
         if store.isLapsed(task) { parts.append("Lapsed") }
         else if task.autoRolled == true { parts.append(String(localized: "Carried over")) }
         if !task.category.isEmpty { parts.append(task.category) }
@@ -277,7 +281,7 @@ struct TaskCardView: View {
         let cal = Calendar.current
         if cal.isDateInToday(d) { return "Added today" }
         if cal.isDateInYesterday(d) { return "Added yesterday" }
-        let fmt = cal.component(.year, from: d) == cal.component(.year, from: Date()) ? Self.sameYearFmt : Self.fullYearFmt
+        let fmt = cal.component(.year, from: d) == cal.component(.year, from: Env.now) ? Self.sameYearFmt : Self.fullYearFmt
         return "Added \(fmt.string(from: d))"
     }
 
@@ -293,7 +297,7 @@ struct TaskCardView: View {
     func daysUntilDeadline(_ dl: String) -> Int {
         guard let d = Self.isoFmt.date(from: dl) else { return Int.max }
         let cal = Calendar.current
-        let start = cal.startOfDay(for: Date())
+        let start = cal.startOfDay(for: Env.now)
         let end = cal.startOfDay(for: d)
         return cal.dateComponents([.day], from: start, to: end).day ?? Int.max
     }

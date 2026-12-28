@@ -16,7 +16,7 @@ struct Celebration: Identifiable, Equatable {
 }
 
 extension AppStore {
-    private var todayKey: String { ISO8601DateFormatter.localDate().string(from: Date()) }
+    private var todayKey: String { ISO8601DateFormatter.localDate().string(from: Env.now) }
 
     /// 1 star per task, +1 for high priority, +1 for a task that was carried over.
     func stars(for task: GTask) -> Int {
@@ -39,7 +39,7 @@ extension AppStore {
 
     /// Consecutive days with at least one completion. Today stays open until the day ends,
     /// and one missed day in any seven is forgiven (a rest day).
-    var streakDays: Int { streakDays(asOf: Date()) }
+    var streakDays: Int { streakDays(asOf: Env.now) }
 
     func streakDays(asOf date: Date) -> Int {
         let fmt = ISO8601DateFormatter.localDate()

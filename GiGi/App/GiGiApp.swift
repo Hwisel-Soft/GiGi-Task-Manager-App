@@ -5,12 +5,20 @@ import BackgroundTasks
 
 @main
 struct GiGiApp: App {
-    @State private var store = AppStore()
-    @State private var subStore = SubscriptionStore()
+    @State private var store: AppStore
+    @State private var subStore: SubscriptionStore
+
+    init() {
+        #if DEBUG
+        Env.prepareForUITests()
+        #endif
+        _store = State(initialValue: AppStore())
+        _subStore = State(initialValue: SubscriptionStore())
+    }
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            root
                 .environment(store)
                 .environment(subStore)
                 .preferredColorScheme(store.darkMode ? .dark : .light)
@@ -30,11 +38,18 @@ struct GiGiApp: App {
         }
         #endif
     }
+
+    @ViewBuilder private var root: some View {
+        #if DEBUG
+        if Env.isUnitTestHost { Color.clear } else { RootView() }
+        #else
+        RootView()
+        #endif
+    }
 }
 
 #if os(iOS)
 /// iOS runs this now and then while GiGi is closed, so tasks changed on another device reach the widget.
-/// It only reads iCloud; nothing is sent.
 enum BackgroundRefresh {
     static let id = "com.johnnassar.GiGi.refresh"
 
@@ -44,9 +59,9 @@ enum BackgroundRefresh {
         try? BGTaskScheduler.shared.submit(request)
     }
 
-    @MainActor static func run() {
+    @MainActor static func run() async {
         schedule()
-        AppStore.refreshInBackground()
+        await AppStore.refreshInBackground()
     }
 }
 #endif
@@ -92,6 +107,7 @@ struct RootView: View {
         .overlay {
             if let task = currentLapsedTask {
                 LapsedSessionModal(task: task)
+                    .id(task.id) // Or the reason typed for one task would carry over to the next.
                     .transition(.opacity)
                     .animation(.easeIn(duration: 0.2), value: true)
             }
@@ -101,8 +117,7 @@ struct RootView: View {
             store.updateBadge()
             // Pull iCloud KV changes on every timer tick so cross-device sync
             // is never more than ~60s stale even when scenePhase doesn't fire.
-            AppStore.mergeKVStoreIntoDefaults()
-            store.reloadTasksFromUserDefaults()
+            store.syncFromCloud()
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { store.flushPendingSave() }
@@ -113,37 +128,28 @@ struct RootView: View {
             }
             #endif
             if phase == .active {
-                AppStore.mergeKVStoreIntoDefaults()
-                store.reloadTasksFromUserDefaults()
-                store.autoUpdateAges()
+                store.syncFromCloud()
                 store.save()
                 timerTick += 1
+                Task { await subStore.refreshStatus() } // It may have run out, or been bought on another device.
             }
         }
         #if os(macOS)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            AppStore.mergeKVStoreIntoDefaults()
-            store.reloadTasksFromUserDefaults()
-            store.autoUpdateAges()
+            store.syncFromCloud()
             store.save()
             timerTick += 1
         }
         #endif
         #if os(iOS)
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
-            AppStore.mergeKVStoreIntoDefaults()
-            store.reloadTasksFromUserDefaults()
-            store.autoUpdateAges()
+            store.syncFromCloud()
             store.save()
             timerTick += 1
         }
         #endif
-        .onChange(of: subStore.isProStatusLoaded) { _, loaded in
-            if loaded && !subStore.isPro {
-                store.cancelMorningNotification()
-                store.cancelWeeklyStatsNotification()
-            }
-        }
+        .onChange(of: subStore.isProStatusLoaded) { _, loaded in if loaded { store.setPro(subStore.isPro) } }
+        .onChange(of: subStore.isPro) { _, pro in store.setPro(pro) }
         .task {
             GiGiShortcuts.updateAppShortcutParameters()
             // New users are asked from Getting Started, once they know what the reminders are for.

@@ -11,7 +11,7 @@ struct TaskDefaultsPage: View {
             SettingsGroup {
                 SettingsField("Default Duration") {
                     Picker("", selection: $store.defaultDuration) {
-                        ForEach(["15m", "30m", "45m", "1h", "2h"], id: \.self) { Text($0).tag($0) }
+                        ForEach(AppStore.durations, id: \.self) { Text($0).tag($0) }
                     }
                 }
                 SettingsDivider()
@@ -124,11 +124,21 @@ struct CalendarSyncPage: View {
 struct NotificationsPage: View {
     @Environment(AppStore.self) var store
     @Environment(SubscriptionStore.self) var subStore
+    @State private var notificationsOff = false
     private var C: GColors { store.C }
 
     var body: some View {
         @Bindable var store = store
         SettingsPage("Notifications") {
+            if notificationsOff {
+                SettingsGroup(footer: "GiGi can't remind you until you turn them on.") {
+                    Button { gigiOpenNotificationSettings() } label: {
+                        SettingsRow("Notifications are off", icon: "bell.slash", opensOutside: true)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
             SettingsGroup(footer: "Prompt when a booked task's time passes") {
                 SettingsToggle("Lapsed Session Alert", isOn: $store.lapsedAlert)
             }
@@ -160,22 +170,18 @@ struct NotificationsPage: View {
                 }
             }
         }
-        .onChange(of: store.lapsedAlert) { _, _ in store.save() }
-        .onChange(of: store.morningSummary) { _, newVal in
+        .task { notificationsOff = await store.notificationsAreOff() }
+        .onChange(of: store.lapsedAlert) { _, on in saveSwitch(on) }
+        .onChange(of: store.morningSummary) { _, on in saveSwitch(on) }
+        .onChange(of: store.weeklyStats) { _, on in saveSwitch(on) }
+        .onChange(of: [store.morningHour, store.morningMinute, store.weeklyDay, store.weeklyHour, store.weeklyMinute]) { _, _ in
             store.save()
-            if newVal { store.requestMorningNotificationIfNeeded() }
-            else { store.cancelMorningNotification() }
         }
-        .onChange(of: store.morningHour) { _, _ in store.save(); store.scheduleMorningNotification() }
-        .onChange(of: store.morningMinute) { _, _ in store.save(); store.scheduleMorningNotification() }
-        .onChange(of: store.weeklyStats) { _, newVal in
-            store.save()
-            if newVal { store.requestWeeklyStatsNotificationIfNeeded() }
-            else { store.cancelWeeklyStatsNotification() }
-        }
-        .onChange(of: store.weeklyDay) { _, _ in store.save(); store.scheduleWeeklyStatsNotification() }
-        .onChange(of: store.weeklyHour) { _, _ in store.save(); store.scheduleWeeklyStatsNotification() }
-        .onChange(of: store.weeklyMinute) { _, _ in store.save(); store.scheduleWeeklyStatsNotification() }
+    }
+
+    private func saveSwitch(_ on: Bool) {
+        store.save()
+        if on { Task { notificationsOff = await !store.requestNotifications() } }
     }
 
     var weeklyTimeBinding: Binding<Date> {
@@ -184,7 +190,7 @@ struct NotificationsPage: View {
                 var c = DateComponents()
                 c.hour = store.weeklyHour
                 c.minute = store.weeklyMinute
-                return Calendar.current.date(from: c) ?? Date()
+                return Calendar.current.date(from: c) ?? Env.now
             },
             set: { d in
                 let c = Calendar.current.dateComponents([.hour, .minute], from: d)
@@ -200,7 +206,7 @@ struct NotificationsPage: View {
                 var c = DateComponents()
                 c.hour = store.morningHour
                 c.minute = store.morningMinute
-                return Calendar.current.date(from: c) ?? Date()
+                return Calendar.current.date(from: c) ?? Env.now
             },
             set: { d in
                 let c = Calendar.current.dateComponents([.hour, .minute], from: d)
@@ -212,10 +218,6 @@ struct NotificationsPage: View {
 
     var notificationPreview: some View {
         @Bindable var store = store
-        let scheduled = store.todaysScheduledTasks.count
-        let unscheduled = store.unscheduledTasks.count
-        let followUps = store.waitingTasks.filter { store.isFollowUpDue($0) }.count
-        let topTasks = Array(store.todaysScheduledTasks.prefix(2))
         return VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 10) {
@@ -233,30 +235,10 @@ struct NotificationsPage: View {
                             Spacer()
                             Text(store.morningTimeLabel).font(.caption2).foregroundColor(C.muted)
                         }
-                        Text("\(scheduled) scheduled · \(unscheduled) unscheduled\(followUps > 0 ? " · \(followUps) follow-up\(followUps == 1 ? "" : "s")" : "")")
+                        Text(store.nextMorningBody)
                             .font(.caption)
                             .foregroundColor(C.sub)
                     }
-                }
-                if !topTasks.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(topTasks) { task in
-                            HStack(spacing: 6) {
-                                Circle().fill(C.priorityColor(task.priority)).frame(width: 6, height: 6)
-                                Text(task.title)
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundColor(C.text)
-                                    .lineLimit(1)
-                                if let start = store.startTimeLabel(task) {
-                                    Spacer()
-                                    Text(start)
-                                        .font(.caption2)
-                                        .foregroundColor(C.muted)
-                                }
-                            }
-                        }
-                    }
-                    .padding(.horizontal, 4)
                 }
                 Text("This is how your morning notification will appear.")
                     .font(.caption2)

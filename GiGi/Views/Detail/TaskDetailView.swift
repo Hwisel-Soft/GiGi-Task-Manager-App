@@ -2,12 +2,13 @@ import SwiftUI
 
 struct TaskDetailView: View {
     @Environment(AppStore.self) var store
+    @Environment(SubscriptionStore.self) private var subStore
     @Environment(\.dismiss) private var dismiss
     private var C: GColors { store.C }
 
     @State private var showDeleteConfirm = false
     @State private var showExtendPicker = false
-    @State private var extendDate: Date = Calendar.current.date(byAdding: .day, value: 3, to: Date()) ?? Date()
+    @State private var extendDate: Date = Calendar.current.date(byAdding: .day, value: 3, to: Env.now) ?? Env.now
 
     private var task: GTask? { store.selectedTask() }
 
@@ -64,10 +65,8 @@ struct TaskDetailView: View {
                             .fill(C.priorityColor(task.priority))
                             .frame(width: 4)
                         VStack(alignment: .leading, spacing: 4) {
-                            TextField("Task title", text: Binding(
-                                get: { task.title },
-                                set: { store.updateTitle(task.id, $0) }
-                            ))
+                            TitleField(task: task)
+                                .id(task.id)
                             .font(.title2.weight(.heavy))
                             .foregroundColor(C.text)
                             .tracking(-0.5)
@@ -78,8 +77,8 @@ struct TaskDetailView: View {
                                         .font(.caption)
                                         .foregroundColor(C.muted)
                                 }
-                                if task.age > 0 {
-                                    Text("· Carried \(task.age)d")
+                                if let days = task.carriedDays, days > 0 {
+                                    Text("· Carried \(days)d")
                                         .font(.caption.weight(.semibold))
                                         .foregroundColor(C.med)
                                 }
@@ -118,15 +117,22 @@ struct TaskDetailView: View {
                                 Text(range)
                                     .font(.subheadline.bold())
                                     .foregroundColor(C.text)
+                                if let other = store.overlap(with: task) {
+                                    Label("Overlaps with \(other.title)", systemImage: "exclamationmark.triangle.fill")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundColor(C.med)
+                                }
                             }
                             Spacer()
-                            HStack(spacing: 5) {
-                                Image(systemName: "calendar")
-                                    .font(.caption)
-                                Text("Synced")
-                                    .font(.caption.weight(.semibold))
+                            if store.calSync && task.calendarEventId != nil {
+                                HStack(spacing: 5) {
+                                    Image(systemName: "calendar")
+                                        .font(.caption)
+                                    Text("Synced")
+                                        .font(.caption.weight(.semibold))
+                                }
+                                .foregroundColor(C.green)
                             }
-                            .foregroundColor(C.green)
                         }
                         .padding(16)
                         .background(C.greenLight)
@@ -182,9 +188,9 @@ struct TaskDetailView: View {
                                 if !showExtendPicker {
                                     let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]; isoFmt.timeZone = .current
                                     let tomorrow = Calendar.current.date(byAdding: .day, value: 1,
-                                        to: Calendar.current.startOfDay(for: Date())) ?? Date()
+                                        to: Calendar.current.startOfDay(for: Env.now)) ?? Env.now
                                     let stored = isoFmt.date(from: task.followUpDate ?? "") ??
-                                        (Calendar.current.date(byAdding: .day, value: 3, to: Date()) ?? Date())
+                                        (Calendar.current.date(byAdding: .day, value: 3, to: Env.now) ?? Env.now)
                                     extendDate = stored > tomorrow ? stored : tomorrow
                                 }
                                 showExtendPicker.toggle()
@@ -206,7 +212,7 @@ struct TaskDetailView: View {
 
                             if showExtendPicker {
                                 let tomorrow = Calendar.current.date(byAdding: .day, value: 1,
-                                    to: Calendar.current.startOfDay(for: Date())) ?? Date()
+                                    to: Calendar.current.startOfDay(for: Env.now)) ?? Env.now
                                 VStack(spacing: 10) {
                                     DatePicker("", selection: $extendDate, in: tomorrow..., displayedComponents: .date)
                                         .datePickerStyle(.compact)
@@ -233,6 +239,29 @@ struct TaskDetailView: View {
                         .padding(16)
                         .background(C.purpleLight)
                         .clipShape(RoundedRectangle(cornerRadius: 16))
+                        .padding(.bottom, 18)
+                    }
+
+                    if isOpen(task) {
+                        sectionLabel("Duration")
+                        DurationChips(selected: Binding(
+                            get: { task.duration ?? "" },
+                            set: { store.updateDuration(task.id, $0) }
+                        ))
+                        .padding(.bottom, 18)
+
+                        sectionLabel("Category")
+                        CategoryChips(selected: Binding(
+                            get: { task.category },
+                            set: { store.updateCategory(task.id, $0) }
+                        ))
+                        .padding(.bottom, 18)
+
+                        sectionLabel("Deadline")
+                        DeadlineField(deadline: Binding(
+                            get: { task.deadline ?? "" },
+                            set: { store.updateDeadline(task.id, $0) }
+                        ))
                         .padding(.bottom, 18)
                     }
 
@@ -281,8 +310,8 @@ struct TaskDetailView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 14))
                     .padding(.bottom, 18)
 
-                    // Category
-                    if !task.category.isEmpty {
+                    // Category of a finished task
+                    if !isOpen(task) && !task.category.isEmpty {
                         sectionLabel("Category")
                         Text(task.category)
                             .font(.footnote.bold())
@@ -345,8 +374,13 @@ struct TaskDetailView: View {
                             .buttonStyle(.plain)
                         }
                         if task.state != .waiting && task.state != .completed && task.state != .deleted {
-                            Button { store.showWaitingSheet = true } label: {
-                                Label("Mark as Waiting", systemImage: "hourglass")
+                            Button {
+                                if subStore.isPro { store.showWaitingSheet = true } else { subStore.showPaywall = true }
+                            } label: {
+                                HStack(spacing: 8) {
+                                    Label("Mark as Waiting", systemImage: "hourglass")
+                                    if !subStore.isPro { ProBadge() }
+                                }
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundColor(C.purple)
                                     .frame(maxWidth: .infinity)
@@ -379,6 +413,8 @@ struct TaskDetailView: View {
         }
         .background(C.bg)
     }
+
+    private func isOpen(_ task: GTask) -> Bool { task.state != .completed && task.state != .deleted }
 
     private static let isoFmt: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter.localDate()
@@ -437,5 +473,34 @@ struct TaskDetailView: View {
         }
         let df = DateFormatter(); df.dateStyle = .medium; df.timeStyle = .none
         return "Follow-up: \(df.string(from: date))"
+    }
+}
+
+/// Holds what's typed. The stored title is trimmed and never empty, so binding to it directly
+/// swallowed the space between words and wouldn't let the old title be cleared.
+private struct TitleField: View {
+    let task: GTask
+    @Environment(AppStore.self) private var store
+    @State private var text: String
+    @FocusState private var focused: Bool
+
+    init(task: GTask) {
+        self.task = task
+        _text = State(initialValue: task.title)
+    }
+
+    var body: some View {
+        TextField("Task title", text: $text, axis: .vertical)
+            .focused($focused)
+            .onChange(of: text) { _, new in
+                if new.contains("\n") { // Return finishes editing.
+                    text = new.replacingOccurrences(of: "\n", with: "")
+                    focused = false
+                } else {
+                    store.updateTitle(task.id, new)
+                }
+            }
+            .onChange(of: focused) { _, editing in if !editing { text = task.title } }
+            .onChange(of: task.title) { _, new in if !focused { text = new } } // renamed on another device
     }
 }

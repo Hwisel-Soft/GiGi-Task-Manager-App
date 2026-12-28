@@ -12,12 +12,18 @@ struct GiGiWidgetView: View {
     private var isDone: Bool { day.done > 0 && day.remaining == 0 }
 
     var body: some View {
-        content.containerBackground(for: .widget) {
-            switch family {
-            case .systemSmall, .systemMedium: C.card
-            default: Color.clear
+        // Swap content instantly. A dimmed Lock Screen draws single frames minutes apart, so the default
+        // fade between entries froze on its first frame and left the old task showing.
+        content
+            .transition(.identity)
+            .contentTransition(.identity)
+            .transaction { $0.animation = nil }
+            .containerBackground(for: .widget) {
+                switch family {
+                case .systemSmall, .systemMedium: C.card
+                default: Color.clear
+                }
             }
-        }
     }
 
     @ViewBuilder
@@ -50,7 +56,7 @@ struct GiGiWidgetView: View {
     private var rectangular: some View {
         VStack(alignment: .leading, spacing: 1) {
             if let next = entry.next {
-                Text(when(next)).font(.caption.weight(.semibold)).widgetAccentable()
+                Text(when(next)).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75).widgetAccentable()
                 title(next).font(.headline).lineLimit(1).minimumScaleFactor(0.75)
             } else {
                 Text("GiGi").font(.caption.weight(.semibold)).widgetAccentable()
@@ -73,7 +79,7 @@ struct GiGiWidgetView: View {
     private var inline: some View {
         if let next = entry.next {
             Label {
-                Text("\(when(next)) \(entry.snapshot.showNames ? next.session.title : String(localized: "Task"))")
+                Text("\(when(next, short: true)) \(entry.snapshot.showNames ? next.session.title : String(localized: "Task"))")
             } icon: {
                 Image(systemName: "checkmark.circle")
             }
@@ -111,7 +117,7 @@ struct GiGiWidgetView: View {
                 } else {
                     ForEach(Array(items.enumerated()), id: \.offset) { _, s in
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(when(s)).font(.caption2.weight(.bold)).foregroundStyle(tint(s))
+                            Text(when(s)).font(.caption2.weight(.bold)).foregroundStyle(tint(s)).lineLimit(1)
                             title(s).font(.footnote.weight(.semibold)).foregroundStyle(C.text).lineLimit(1)
                         }
                     }
@@ -125,7 +131,7 @@ struct GiGiWidgetView: View {
     @ViewBuilder
     private func nextUp(lines: Int) -> some View {
         if let next = entry.next {
-            Text(when(next)).font(.caption.weight(.bold)).foregroundStyle(tint(next))
+            Text(when(next)).font(.caption.weight(.bold)).foregroundStyle(tint(next)).lineLimit(1).minimumScaleFactor(0.75)
             title(next).font(.subheadline.weight(.semibold)).foregroundStyle(C.text).lineLimit(lines)
         } else {
             Text(isDone ? "Day complete" : "Nothing booked")
@@ -181,16 +187,16 @@ struct GiGiWidgetView: View {
 
     private func tint(_ item: WidgetSnapshot.Item) -> Color { item.isLapsed ? C.high : C.primary }
 
-    /// "Now", "3:30 PM", "Lapsed · 3:30 PM", "Tomorrow 9:00 AM" or "Fri 9:00 AM".
-    private func when(_ item: WidgetSnapshot.Item) -> String {
+    /// "3:30 – 4:00 PM", "Lapsed · 3:30 PM", "Tomorrow 9:00 AM" or "Fri 9:00 AM".
+    /// Never "Now": iOS can be several minutes late redrawing a dimmed Lock Screen, but a time range stays true.
+    private func when(_ item: WidgetSnapshot.Item, short: Bool = false) -> String {
         let s = item.session
         let time = ClockTime.label(s.start)
         if item.isLapsed { return "\(String(localized: "Lapsed")) · \(time)" }
-        if s.start <= entry.date { return String(localized: "Now") }
         let cal = Calendar.current
         let days = cal.dateComponents([.day], from: cal.startOfDay(for: entry.date), to: cal.startOfDay(for: s.start)).day ?? 0
         switch days {
-        case 0: return time
+        case ...0: return short ? time : ClockTime.range(s.start, s.end)
         case 1: return String(localized: "Tomorrow \(time)")
         case 2...6: return "\(s.start.formatted(.dateTime.weekday(.abbreviated))) \(time)"
         default: return "\(s.start.formatted(.dateTime.month(.abbreviated).day())) \(time)"

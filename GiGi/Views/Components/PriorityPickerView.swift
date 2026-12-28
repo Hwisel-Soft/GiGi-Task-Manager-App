@@ -16,6 +16,7 @@ struct PriorityPickerView: View {
                         .padding(.vertical, 9)
                         .foregroundColor(selected == p ? C.priorityColor(p) : C.muted)
                         .background(selected == p ? C.priorityLightColor(p) : Color.clear)
+                        .contentShape(Rectangle())
                         .overlay(
                             RoundedRectangle(cornerRadius: 12)
                                 .stroke(selected == p ? C.priorityColor(p) : C.border, lineWidth: 2)

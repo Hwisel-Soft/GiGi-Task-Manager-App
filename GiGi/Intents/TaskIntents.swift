@@ -101,7 +101,7 @@ struct NextTaskIntent: AppIntent {
         let store = AppStore.forIntent()
         let next = (store.scheduledTasks + store.lapsedTasks)
             .compactMap { t in store.startDate(of: t).map { (task: t, start: $0) } }
-            .filter { $0.start > Date() }
+            .filter { $0.start > Env.now }
             .min { $0.start < $1.start }
         guard let next else { return .result(dialog: "Nothing is coming up.") }
         return .result(dialog: "Next is \(next.task.title), \(spokenDay(next.start)) at \(spokenTime(next.start)).")

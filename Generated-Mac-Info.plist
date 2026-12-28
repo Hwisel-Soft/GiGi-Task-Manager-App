@@ -17,7 +17,7 @@
 	<key>CFBundleShortVersionString</key>
 	<string>1.0.2</string>
 	<key>CFBundleVersion</key>
-	<string>16</string>
+	<string>17</string>
 	<key>INAlternativeAppNames</key>
 	<array>
 		<dict>
@@ -35,7 +35,7 @@
 	</array>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.productivity</string>
-	<key>NSCalendarsUsageDescription</key>
+	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>GiGi adds your booked tasks to your calendar and checks your other events so it can warn you about clashes.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>GiGi uses the microphone to let you dictate tasks by voice.</string>

@@ -117,16 +117,6 @@
         }
       }
     },
-    "%@ scheduled · %@ unscheduled%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ scheduled · %2$@ unscheduled%3$@"
-          }
-        }
-      }
-    },
     "%@ task%@ waiting" : {
       "localizations" : {
         "en" : {
@@ -1846,16 +1836,6 @@
         }
       }
     },
-    "Now" : {
-      "localizations" : {
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Τώρα"
-          }
-        }
-      }
-    },
     "Tomorrow %@" : {
       "localizations" : {
         "el" : {
@@ -2272,6 +2252,146 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Πείτε στο Siri"
+          }
+        }
+      }
+    },
+    "%lld scheduled" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld προγραμματισμένες"
+          }
+        }
+      }
+    },
+    "Notifications are off" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Οι ειδοποιήσεις είναι ανενεργές"
+          }
+        }
+      }
+    },
+    "GiGi can't remind you until you turn them on." : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το GiGi δεν μπορεί να σας υπενθυμίζει μέχρι να τις ενεργοποιήσετε."
+          }
+        }
+      }
+    },
+    "No tasks here" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Καμία εργασία εδώ"
+          }
+        }
+      }
+    },
+    "Was due %@" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Έληγε %@"
+          }
+        }
+      }
+    },
+    "Your purchase is waiting for approval. Pro unlocks as soon as it's approved." : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Η αγορά σας περιμένει έγκριση. Το Pro ξεκλειδώνει μόλις εγκριθεί."
+          }
+        }
+      }
+    },
+    "No GiGi Pro subscription was found for this Apple account." : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δεν βρέθηκε συνδρομή GiGi Pro για αυτόν τον λογαριασμό Apple."
+          }
+        }
+      }
+    },
+    "Previous week" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Προηγούμενη εβδομάδα"
+          }
+        }
+      }
+    },
+    "Next week" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Επόμενη εβδομάδα"
+          }
+        }
+      }
+    },
+    "Save %lld%%" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Έκπτωση %lld%%"
+          }
+        }
+      }
+    },
+    "Overlaps with %@" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Επικαλύπτεται με: %@"
+          }
+        }
+      }
+    },
+    "Remove deadline" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Αφαίρεση προθεσμίας"
+          }
+        }
+      }
+    },
+    "· Carried %lldd" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "· Μεταφορά %lld ημ."
+          }
+        }
+      }
+    },
+    "Deadline" : {
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Προθεσμία"
           }
         }
       }

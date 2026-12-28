@@ -35,12 +35,13 @@ struct Provider: TimelineProvider {
         completion(context.isPreview ? .sample : Entry(date: .now, snapshot: .load()))
     }
 
-    /// The view changes when a task starts, when one ends, and at midnight.
+    /// The view changes when a task starts, when one ends, and at midnight. The entries cover a week, so also
+    /// read the shared data again every hour in case iOS skipped an update the app asked for. More often would eat into iOS's daily limit.
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
         let snapshot = WidgetSnapshot.load()
         let now = Date.now
         let entries = ([now] + snapshot.changes(after: now).prefix(40)).map { Entry(date: $0, snapshot: snapshot) }
-        completion(Timeline(entries: entries, policy: .atEnd))
+        completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(60 * 60))))
     }
 }
 

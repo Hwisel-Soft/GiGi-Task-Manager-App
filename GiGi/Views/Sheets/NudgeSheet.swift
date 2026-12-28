@@ -15,14 +15,20 @@ struct NudgeSheet: View {
         } else {
             notePart = ""
         }
-        return "Hey \(t.waitingOn ?? "there"), just following up on \"\(t.title)\".\(notePart) Thanks!"
+        return "Hey \(t.waitingOn?.isEmpty == false ? t.waitingOn! : "there"), just following up on \"\(t.title)\".\(notePart) Thanks!"
+    }
+
+    /// .urlQueryAllowed leaves "&" and "#" alone, which cut the message short at that point.
+    static func encode(_ s: String) -> String {
+        s.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed.subtracting(CharacterSet(charactersIn: "&#+=?"))) ?? ""
     }
 
     var body: some View {
         NavigationStack {
+            ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if let t = task {
-                    Text("Following up with \(t.waitingOn ?? "someone") about:")
+                    Text("Following up with \(t.waitingOn?.isEmpty == false ? t.waitingOn! : "someone") about:")
                         .font(.callout)
                         .foregroundColor(C.sub)
 
@@ -40,6 +46,7 @@ struct NudgeSheet: View {
                             .font(.callout)
                             .foregroundColor(C.text)
                             .lineSpacing(4)
+                            .fixedSize(horizontal: false, vertical: true)
                             .padding(14)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(C.bg)
@@ -51,7 +58,7 @@ struct NudgeSheet: View {
                     VStack(spacing: 10) {
                         #if os(iOS)
                         nudgeButton(label: "Messages", icon: "message.fill", bg: C.green) {
-                            let encoded = nudgeMessage.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+                            let encoded = Self.encode(nudgeMessage)
                             if let url = URL(string: "sms:?body=\(encoded)") {
                                 gigiOpenURL(url)
                             }
@@ -59,8 +66,8 @@ struct NudgeSheet: View {
                         }
                         #endif
                         nudgeButton(label: "Mail", icon: "envelope.fill", bg: C.primary) {
-                            let subject = "Following up: \(t.title)".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-                            let body = nudgeMessage.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
+                            let subject = Self.encode("Following up: \(t.title)")
+                            let body = Self.encode(nudgeMessage)
                             if let url = URL(string: "mailto:?subject=\(subject)&body=\(body)") {
                                 gigiOpenURL(url)
                             }
@@ -72,9 +79,9 @@ struct NudgeSheet: View {
                         }
                     }
                 }
-                Spacer()
             }
             .padding(24)
+            }
             .background(C.bg)
             .navigationTitle("Nudge")
             .inlineNavigationTitle()
@@ -86,7 +93,7 @@ struct NudgeSheet: View {
             }
         }
         #if os(iOS)
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .presentationBackground(C.bg)
         #endif

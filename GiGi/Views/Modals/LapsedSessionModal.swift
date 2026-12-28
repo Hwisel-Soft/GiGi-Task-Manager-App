@@ -132,7 +132,7 @@ struct LapsedSessionModal: View {
                 .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
                 .shadow(color: .black.opacity(0.3), radius: 30, x: 0, y: -10)
             }
-            .ignoresSafeArea(edges: .bottom)
+            .ignoresSafeArea(.container, edges: .bottom) // Not the keyboard: it covered the reason and the buttons.
         }
     }
 }

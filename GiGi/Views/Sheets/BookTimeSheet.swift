@@ -4,7 +4,7 @@ import EventKit
 struct BookTimeSheet: View {
     @Environment(AppStore.self) var store
     private var C: GColors { store.C }
-    private let durations = ["15m", "30m", "45m", "1h", "2h"]
+    private let durations = AppStore.durations
 
     private var taskTitle: String {
         store.selectedTask()?.title ?? "Task"
@@ -22,7 +22,7 @@ struct BookTimeSheet: View {
 
     private var externalConflict: EKEvent? { store.externalConflictingEvent }
 
-    private var minDate: Date { Calendar.current.startOfDay(for: Date()) }
+    private var minDate: Date { Calendar.current.startOfDay(for: Env.now) }
 
     private var isTimeInPast: Bool {
         let cal = Calendar.current
@@ -32,7 +32,7 @@ struct BookTimeSheet: View {
         if store.bookForm.period == "AM" && h24 == 12 { h24 = 0 }
         let start = cal.date(bySettingHour: h24, minute: store.bookForm.minute, second: 0,
                              of: store.bookForm.date) ?? store.bookForm.date
-        return start < Date()
+        return start < Env.now
     }
 
     var body: some View {

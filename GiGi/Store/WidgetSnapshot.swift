@@ -63,7 +63,8 @@ struct WidgetSnapshot: Codable, Equatable {
     private static func rolled(_ s: Session, to date: Date) -> Session {
         let cal = Calendar.current
         let late = cal.dateComponents([.day], from: cal.startOfDay(for: s.start), to: cal.startOfDay(for: date)).day ?? 0
-        guard late > 0, let start = cal.date(byAdding: .day, value: late, to: s.start) else { return s }
+        // One that ran past midnight ended today: it's under way or just lapsed, not due again tonight.
+        guard late > 0, s.end < cal.startOfDay(for: date), let start = cal.date(byAdding: .day, value: late, to: s.start) else { return s }
         return Session(title: s.title, start: start, end: start.addingTimeInterval(s.end.timeIntervalSince(s.start)))
     }
 

@@ -2,7 +2,6 @@ import SwiftUI
 
 struct MainTabView: View {
     @Environment(AppStore.self) var store
-    @Environment(SubscriptionStore.self) var subStore
 
     var body: some View {
         @Bindable var store = store
@@ -36,12 +35,8 @@ struct MainTabView: View {
                     CalendarView()
                         .navigationDestination(isPresented: $store.showDetail) { TaskDetailView().textFieldStyle(.plain) }
                 case .history:
-                    if subStore.isPro {
-                        HistoryView()
-                            .navigationDestination(isPresented: $store.showDetail) { TaskDetailView().textFieldStyle(.plain) }
-                    } else {
-                        ProLockedView(featureName: "History", icon: "clock.arrow.circlepath")
-                    }
+                    HistoryView()
+                        .navigationDestination(isPresented: $store.showDetail) { TaskDetailView().textFieldStyle(.plain) }
                 case .settings:
                     SettingsView()
                 }
@@ -85,12 +80,8 @@ struct MainTabView: View {
             .tag(AppTab.calendar)
 
             NavigationStack {
-                if subStore.isPro {
-                    HistoryView()
-                        .navigationDestination(isPresented: $store.showDetail) { TaskDetailView() }
-                } else {
-                    ProLockedView(featureName: "History", icon: "clock.arrow.circlepath")
-                }
+                HistoryView()
+                    .navigationDestination(isPresented: $store.showDetail) { TaskDetailView() }
             }
             .tabItem { Label("History", systemImage: "clock.arrow.circlepath") }
             .tag(AppTab.history)

@@ -3,8 +3,7 @@ import Observation
 import SwiftUI
 import EventKit
 
-private let appGroupId = "group.com.johnnassar.GiGi"
-var sharedDefaults: UserDefaults { UserDefaults(suiteName: appGroupId) ?? .standard }
+var sharedDefaults: UserDefaults { Env.defaults }
 
 // MARK: - Supporting Types
 
@@ -54,7 +53,7 @@ struct AddForm {
 }
 
 struct BookForm {
-    var date: Date = Calendar.current.startOfDay(for: Date())
+    var date: Date = Calendar.current.startOfDay(for: Env.now)
     var hour: Int = 2
     var minute: Int = 0
     var period: String = "PM"
@@ -70,7 +69,7 @@ struct BookForm {
     }
 
     init(duration: String = "1h") {
-        self.date = Calendar.current.startOfDay(for: Date())
+        self.date = Calendar.current.startOfDay(for: Env.now)
         self.duration = duration
     }
 }
@@ -153,9 +152,9 @@ final class AppStore {
     var showWelcome: Bool
 
     // MARK: Calendar
-    var calendarAddMode: Bool = false
-    var pendingBookDate: Date? = nil
+    var calendarAddDay: Date? = nil   // set while adding from the calendar: the day to book it on
     var calDay: Int = CalDay.today   // see CalDay
+    @ObservationIgnored private var lastDay = CalDay.today
     var calDrawerOpen: Bool = false
 
     // MARK: History
@@ -170,6 +169,12 @@ final class AppStore {
     var swipedTaskId: Int? = nil
 
     @ObservationIgnored private var saveSideEffectsTask: Task<Void, Never>?
+    @ObservationIgnored private var renamedIds: Set<Int> = []   // calendar events to rename at the next save
+
+    /// Whether this device last saw an active GiGi Pro. Kept in storage because Siri and background
+    /// refreshes run without SubscriptionStore. nil until the App Store has answered once.
+    private var isPro: Bool? { sharedDefaults.object(forKey: "gigi.isPro") as? Bool }
+    var isProForReminders: Bool { isPro == true }
 
     // MARK: Lapsed
     var dismissedLapseIds: [Int] = []
@@ -191,9 +196,9 @@ final class AppStore {
             // New install. Another device's tasks may still be on their way from iCloud, so number new
             // tasks from the clock: a merge keeps iCloud's copy when two tasks share an ID.
             tasks = []
-            ud.set(Date().timeIntervalSince1970, forKey: "gigi.installedAt")
+            ud.set(Env.now.timeIntervalSince1970, forKey: "gigi.installedAt")
             ud.set(true, forKey: "gigi.needsWelcome")
-            ud.set(max(ud.integer(forKey: "gigi.nextId"), Int(Date().timeIntervalSince1970)), forKey: "gigi.nextId")
+            ud.set(max(ud.integer(forKey: "gigi.nextId"), Int(Env.now.timeIntervalSince1970)), forKey: "gigi.nextId")
         }
         showWelcome = ud.bool(forKey: "gigi.needsWelcome")
 
@@ -222,7 +227,10 @@ final class AppStore {
         defaultCategory = ud.string(forKey: "gigi.defaultCategory") ?? ""
         nextId = max(11, ud.integer(forKey: "gigi.nextId"))
         nextCatId = max(6, ud.integer(forKey: "gigi.nextCatId"))
+        if calSync && calendarSvc.isDenied { calSync = false }
+        autoUpdateAges()
         setupKVStoreSync()
+        refreshReminders() // Tasks may have been booked or finished on another device since last time.
         AppStore.instance = self
         CFNotificationCenterAddObserver(
             CFNotificationCenterGetDarwinNotifyCenter(), nil,
@@ -271,23 +279,19 @@ final class AppStore {
         }
 
         if let d = try? encoder.encode(tasks) { ud.set(d, forKey: "gigi.tasks") }
+        // Note what the user changed, so checking iCloud before it's sent can't undo it.
+        var unsent = AppStore.unsentKeys
+        let storedCategories = ud.data(forKey: "gigi.categories")
+            .flatMap { try? JSONDecoder().decode([GCategory].self, from: $0) } ?? AppStore.starterCategories
+        if storedCategories != categories { unsent.insert("gigi.categories") }
         if let d = try? encoder.encode(categories) { ud.set(d, forKey: "gigi.categories") }
-        ud.set(darkMode, forKey: "gigi.darkMode")
-        ud.set(lapsedAlert, forKey: "gigi.lapsedAlert")
-        ud.set(morningSummary, forKey: "gigi.morningSummary")
-        ud.set(morningHour, forKey: "gigi.morningHour")
-        ud.set(morningMinute, forKey: "gigi.morningMinute")
-        ud.set(weeklyStats, forKey: "gigi.weeklyStats")
-        ud.set(weeklyDay, forKey: "gigi.weeklyDay")
-        ud.set(weeklyHour, forKey: "gigi.weeklyHour")
-        ud.set(weeklyMinute, forKey: "gigi.weeklyMinute")
-        ud.set(colorfulCards, forKey: "gigi.colorfulCards")
+        for (key, value) in syncedSettings {
+            if (ud.object(forKey: key) as? NSObject ?? AppStore.defaultSettings[key]) != value { unsent.insert(key) }
+            ud.set(value, forKey: key)
+        }
+        AppStore.unsentKeys = unsent
         ud.set(widgetShowsNames, forKey: "gigi.widgetShowsNames")
         ud.set(calSync, forKey: "gigi.calSync")
-        ud.set(defaultDuration, forKey: "gigi.defaultDuration")
-        ud.set(defaultPriority.rawValue, forKey: "gigi.defaultPriority")
-        ud.set(defaultTaskSort.rawValue, forKey: "gigi.defaultTaskSort")
-        ud.set(defaultCategory, forKey: "gigi.defaultCategory")
         ud.set(nextId, forKey: "gigi.nextId")
         ud.set(nextCatId, forKey: "gigi.nextCatId")
         updateWidget()
@@ -303,9 +307,9 @@ final class AppStore {
     private func runSaveSideEffects() {
         saveSideEffectsTask = nil
         updateBadge()
-        scheduleMorningNotification()
-        scheduleWeeklyStatsNotification()
+        renameCalendarEvents()
         pushToKVStore()
+        refreshReminders()
         GiGiShortcuts.updateAppShortcutParameters()
     }
 
@@ -324,9 +328,31 @@ final class AppStore {
         let ud = sharedDefaults
         guard let d = ud.data(forKey: "gigi.tasks"),
               let decoded = try? JSONDecoder().decode([GTask].self, from: d) else { return }
-        tasks = decoded
+        if decoded != tasks { tasks = decoded }
         nextId = max(nextId, ud.integer(forKey: "gigi.nextId"))
         updateWidget()
+    }
+
+    /// Picks up other devices' changes and moves on to the new day if there is one.
+    /// Runs whenever GiGi comes to the front, and every minute while it's open.
+    func syncFromCloud() {
+        let before = tasks
+        AppStore.mergeKVStoreIntoDefaults()
+        loadFromDefaults()
+        autoUpdateAges()
+        let today = CalDay.today
+        if today != lastDay {
+            if calDay == lastDay { calDay = today }
+            lastDay = today
+        }
+        if tasks != before { refreshReminders() }
+    }
+
+    /// Call when the App Store says whether GiGi Pro is active.
+    func setPro(_ pro: Bool) {
+        guard isPro != pro else { return }
+        sharedDefaults.set(pro, forKey: "gigi.isPro")
+        refreshReminders()
     }
 
     // MARK: Getting Started
@@ -347,17 +373,26 @@ final class AppStore {
             intentStore = store
             return store
         }
-        mergeKVStoreIntoDefaults()
-        store.reloadTasksFromUserDefaults()
-        store.autoUpdateAges()
+        store.syncFromCloud()
         return store
     }
     private static var intentStore: AppStore?
 
-    /// Picks up changes from other devices and passes them to the widget. Writes nothing to iCloud.
-    static func refreshInBackground() {
-        mergeKVStoreIntoDefaults()
-        (instance ?? forIntent()).reloadTasksFromUserDefaults()
+    /// Picks up changes from other devices and passes them to the widget.
+    /// iCloud only starts downloading once we're awake, so wait for new data before the system suspends us again.
+    /// A refresh gets about 30 seconds in all.
+    static func refreshInBackground() async {
+        let store = instance ?? forIntent()
+        let kvs = Env.cloud
+        kvs.synchronize()
+        let before = kvs.data(forKey: "gigi.tasks")
+        for _ in 0..<20 where kvs.data(forKey: "gigi.tasks") == before {
+            do { try await Task.sleep(for: .seconds(1)) } catch { break }
+        }
+        store.syncFromCloud()
+        store.flushPendingSave()
+        store.setPro(await SubscriptionStore.hasActivePlan()) // It may have started or run out since GiGi was open.
+        store.refreshReminders() // Each morning's text depends on what's booked by then.
     }
 
     /// The system can suspend us as soon as an intent returns, so don't wait for save()'s debounce.
@@ -367,9 +402,8 @@ final class AppStore {
         saveSideEffectsTask?.cancel()
         saveSideEffectsTask = nil
         updateBadge()
-        scheduleMorningNotification()
-        scheduleWeeklyStatsNotification()
-        if NSUbiquitousKeyValueStore.default.object(forKey: "gigi.tasks") != nil { pushToKVStore() }
+        refreshReminders()
+        if Env.cloud.object(forKey: "gigi.tasks") != nil { pushToKVStore() }
     }
 
     @discardableResult
@@ -377,7 +411,7 @@ final class AppStore {
         let task = GTask(
             id: takeTaskId(), title: title, priority: defaultPriority, state: .unscheduled, age: 0,
             category: defaultCategory, notes: "", waitingDays: 0, duration: defaultDuration,
-            createdDate: CalDay.iso(CalDay.today), modifiedAt: Date().timeIntervalSince1970
+            createdDate: CalDay.iso(CalDay.today), modifiedAt: Env.now.timeIntervalSince1970
         )
         tasks.append(task)
         save()
@@ -390,7 +424,7 @@ final class AppStore {
         let quarter: TimeInterval = 15 * 60
         let start = Date(timeIntervalSinceReferenceDate:
             (date.timeIntervalSinceReferenceDate / quarter).rounded(.up) * quarter)
-        guard start > Date(), let task = tasks.first(where: { $0.id == id }) else { return nil }
+        guard start > Env.now, let task = tasks.first(where: { $0.id == id }) else { return nil }
         let cal = Calendar.current
         let draft = bookForm
         defer { bookForm = draft }
@@ -401,31 +435,52 @@ final class AppStore {
         bookForm = form
         let conflict = conflictingTask(hour: form.hour, minute: form.minute, period: form.period,
                                        duration: form.duration, excludeId: id)
-        bookTask(id)
+        bookTask(id, asksForCalendar: false)
         return (start, conflict)
     }
 
-    /// Numbers new tasks from the clock. Counting up gave tasks added on two devices at about the same
-    /// time one number, and the merge then kept only one of them.
+    /// Numbers new tasks from the clock, in milliseconds. Counting up gave tasks added on two devices at
+    /// about the same time one number, and the merge then kept only one of them.
     private func takeTaskId() -> Int {
-        let id = max(nextId, Int(Date().timeIntervalSince1970))
+        let id = max(nextId, Int(Env.now.timeIntervalSince1970 * 1000))
         nextId = id + 1
         return id
     }
 
     // MARK: iCloud Key-Value Sync
 
-    private static let kvSyncKeys = [
-        "gigi.tasks", "gigi.categories", "gigi.darkMode",
-        "gigi.lapsedAlert", "gigi.morningSummary", "gigi.morningHour",
-        "gigi.morningMinute", "gigi.weeklyStats", "gigi.weeklyDay",
-        "gigi.weeklyHour", "gigi.weeklyMinute", "gigi.colorfulCards", "gigi.calSync",
-        "gigi.defaultDuration", "gigi.defaultPriority", "gigi.defaultTaskSort",
-        "gigi.defaultCategory", "gigi.nextId", "gigi.nextCatId"
+    // Calendar Sync isn't here: calendar access is given to each device separately, and refusing it on
+    // one must not turn it off on the others.
+    private static let defaultSettings: [String: NSObject] = [
+        "gigi.darkMode": false as NSNumber, "gigi.lapsedAlert": true as NSNumber,
+        "gigi.morningSummary": true as NSNumber, "gigi.morningHour": 8 as NSNumber, "gigi.morningMinute": 0 as NSNumber,
+        "gigi.weeklyStats": true as NSNumber, "gigi.weeklyDay": 1 as NSNumber,
+        "gigi.weeklyHour": 18 as NSNumber, "gigi.weeklyMinute": 0 as NSNumber,
+        "gigi.colorfulCards": true as NSNumber, "gigi.defaultDuration": "30m" as NSString,
+        "gigi.defaultPriority": Priority.medium.rawValue as NSString,
+        "gigi.defaultTaskSort": TaskSort.priority.rawValue as NSString, "gigi.defaultCategory": "" as NSString
     ]
 
+    private var syncedSettings: [String: NSObject] {
+        [
+            "gigi.darkMode": darkMode as NSNumber, "gigi.lapsedAlert": lapsedAlert as NSNumber,
+            "gigi.morningSummary": morningSummary as NSNumber, "gigi.morningHour": morningHour as NSNumber,
+            "gigi.morningMinute": morningMinute as NSNumber, "gigi.weeklyStats": weeklyStats as NSNumber,
+            "gigi.weeklyDay": weeklyDay as NSNumber, "gigi.weeklyHour": weeklyHour as NSNumber,
+            "gigi.weeklyMinute": weeklyMinute as NSNumber, "gigi.colorfulCards": colorfulCards as NSNumber,
+            "gigi.defaultDuration": defaultDuration as NSString, "gigi.defaultPriority": defaultPriority.rawValue as NSString,
+            "gigi.defaultTaskSort": defaultTaskSort.rawValue as NSString, "gigi.defaultCategory": defaultCategory as NSString
+        ]
+    }
+
+    /// Settings (and "gigi.categories") changed here but not yet sent to iCloud.
+    private static var unsentKeys: Set<String> {
+        get { Set(sharedDefaults.stringArray(forKey: "gigi.unsentKeys") ?? []) }
+        set { sharedDefaults.set(newValue.sorted(), forKey: "gigi.unsentKeys") }
+    }
+
     static func mergeKVStoreIntoDefaults() {
-        let kvs = NSUbiquitousKeyValueStore.default
+        let kvs = Env.cloud
         kvs.synchronize()
         let ud = sharedDefaults
         let decoder = JSONDecoder()
@@ -444,28 +499,19 @@ final class AppStore {
             ud.set(max(ud.integer(forKey: "gigi.nextId"), kvNextId), forKey: "gigi.nextId")
         }
 
-        // Categories: iCloud always wins
-        if let d = kvs.data(forKey: "gigi.categories") { ud.set(d, forKey: "gigi.categories") }
+        // Categories and settings: iCloud wins, except for changes made here that it hasn't been sent.
+        let unsent = unsentKeys
+        if !unsent.contains("gigi.categories"), let d = kvs.data(forKey: "gigi.categories") {
+            ud.set(d, forKey: "gigi.categories")
+        }
         let kvNextCatId = Int(kvs.longLong(forKey: "gigi.nextCatId"))
         if kvNextCatId > 0 {
             ud.set(max(ud.integer(forKey: "gigi.nextCatId"), kvNextCatId), forKey: "gigi.nextCatId")
         }
-
-        // Settings: iCloud always wins if present
-        let stringKeys: Set<String> = ["gigi.defaultDuration", "gigi.defaultPriority", "gigi.defaultTaskSort", "gigi.defaultCategory"]
-        let boolKeys: Set<String> = ["gigi.darkMode", "gigi.lapsedAlert", "gigi.morningSummary",
-                                     "gigi.weeklyStats", "gigi.colorfulCards", "gigi.calSync"]
-        let intKeys: Set<String> = ["gigi.morningHour", "gigi.morningMinute",
-                                    "gigi.weeklyDay", "gigi.weeklyHour", "gigi.weeklyMinute"]
-        for key in kvSyncKeys {
-            guard kvs.object(forKey: key) != nil else { continue }
-            if stringKeys.contains(key) {
-                if let s = kvs.string(forKey: key) { ud.set(s, forKey: key) }
-            } else if boolKeys.contains(key) {
-                ud.set(kvs.bool(forKey: key), forKey: key)
-            } else if intKeys.contains(key) {
-                ud.set(Int(kvs.longLong(forKey: key)), forKey: key)
-            }
+        for (key, standard) in defaultSettings where !unsent.contains(key) {
+            guard let value = kvs.object(forKey: key) as? NSObject,
+                  (value is NSString) == (standard is NSString) else { continue }
+            ud.set(value, forKey: key)
         }
     }
 
@@ -473,12 +519,12 @@ final class AppStore {
         // nextId > 11 means at least one real task exists or was created here.
         // If nextId == 11 we only have sample data — don't overwrite iCloud.
         guard nextId > 11 else { return }
-        let kvs = NSUbiquitousKeyValueStore.default
+        let kvs = Env.cloud
         let ud = sharedDefaults
         // iCloud looks empty. On a new install that may only mean it hasn't arrived yet, and pushing now
         // could replace everything the user has on their other devices. Give it time first.
         if kvs.object(forKey: "gigi.tasks") == nil {
-            let age = Date().timeIntervalSince1970 - ud.double(forKey: "gigi.installedAt")
+            let age = Env.now.timeIntervalSince1970 - ud.double(forKey: "gigi.installedAt")
             guard !tasks.isEmpty, age > 600 else { return }
         }
         // Another device may have changed tasks since we last read iCloud. Send the combined list, not just ours.
@@ -488,29 +534,20 @@ final class AppStore {
             updateWidget()
         }
         if let d = ud.data(forKey: "gigi.tasks") { kvs.set(d, forKey: "gigi.tasks") }
-        if let d = ud.data(forKey: "gigi.categories") { kvs.set(d, forKey: "gigi.categories") }
-        kvs.set(ud.bool(forKey: "gigi.darkMode"), forKey: "gigi.darkMode")
-        kvs.set(ud.bool(forKey: "gigi.lapsedAlert"), forKey: "gigi.lapsedAlert")
-        kvs.set(ud.bool(forKey: "gigi.morningSummary"), forKey: "gigi.morningSummary")
-        kvs.set(Int64(ud.integer(forKey: "gigi.morningHour")), forKey: "gigi.morningHour")
-        kvs.set(Int64(ud.integer(forKey: "gigi.morningMinute")), forKey: "gigi.morningMinute")
-        kvs.set(ud.bool(forKey: "gigi.weeklyStats"), forKey: "gigi.weeklyStats")
-        kvs.set(Int64(ud.integer(forKey: "gigi.weeklyDay")), forKey: "gigi.weeklyDay")
-        kvs.set(Int64(ud.integer(forKey: "gigi.weeklyHour")), forKey: "gigi.weeklyHour")
-        kvs.set(Int64(ud.integer(forKey: "gigi.weeklyMinute")), forKey: "gigi.weeklyMinute")
-        kvs.set(ud.bool(forKey: "gigi.colorfulCards"), forKey: "gigi.colorfulCards")
-        kvs.set(ud.bool(forKey: "gigi.calSync"), forKey: "gigi.calSync")
-        if let s = ud.string(forKey: "gigi.defaultDuration") { kvs.set(s, forKey: "gigi.defaultDuration") }
-        if let s = ud.string(forKey: "gigi.defaultPriority") { kvs.set(s, forKey: "gigi.defaultPriority") }
-        if let s = ud.string(forKey: "gigi.defaultTaskSort") { kvs.set(s, forKey: "gigi.defaultTaskSort") }
-        kvs.set(ud.string(forKey: "gigi.defaultCategory") ?? "", forKey: "gigi.defaultCategory")
+        // Only what changed here. Sending everything would put back old values for the rest.
+        let unsent = AppStore.unsentKeys
+        for key in AppStore.defaultSettings.keys.sorted() + ["gigi.categories"]
+        where unsent.contains(key) || kvs.object(forKey: key) == nil {
+            if let value = ud.object(forKey: key) { kvs.set(value, forKey: key) }
+        }
+        AppStore.unsentKeys = []
         kvs.set(Int64(ud.integer(forKey: "gigi.nextId")), forKey: "gigi.nextId")
         kvs.set(Int64(ud.integer(forKey: "gigi.nextCatId")), forKey: "gigi.nextCatId")
         kvs.synchronize()
     }
 
     private static func cloudTasks() -> [GTask]? {
-        NSUbiquitousKeyValueStore.default.data(forKey: "gigi.tasks")
+        Env.cloud.data(forKey: "gigi.tasks")
             .flatMap { try? JSONDecoder().decode([GTask].self, from: $0) }
     }
 
@@ -524,8 +561,7 @@ final class AppStore {
             let reason = notification.userInfo?[NSUbiquitousKeyValueStoreChangeReasonKey] as? Int ?? -1
             if reason == NSUbiquitousKeyValueStoreQuotaViolationChange { return }
             MainActor.assumeIsolated {
-                AppStore.mergeKVStoreIntoDefaults()
-                self.reloadFromKVStore()
+                self.syncFromCloud()
                 // An out-of-date device can replace iCloud's list. Put back anything newer that we have.
                 if let cloud = AppStore.cloudTasks(), TaskMerge.hasNews(local: self.tasks, cloud: cloud) {
                     self.pushToKVStore()
@@ -534,15 +570,10 @@ final class AppStore {
         }
     }
 
-    private func reloadFromKVStore() {
+    private func loadFromDefaults() {
         let ud = sharedDefaults
-        let decoder = JSONDecoder()
-        if let d = ud.data(forKey: "gigi.tasks"),
-           let v = try? decoder.decode([GTask].self, from: d) {
-            tasks = v
-        }
-        if let d = ud.data(forKey: "gigi.categories"),
-           let v = try? decoder.decode([GCategory].self, from: d) {
+        if let v = ud.data(forKey: "gigi.categories").flatMap({ try? JSONDecoder().decode([GCategory].self, from: $0) }),
+           v != categories {
             categories = v
         }
         darkMode = ud.bool(forKey: "gigi.darkMode")
@@ -555,107 +586,92 @@ final class AppStore {
         weeklyHour = ud.object(forKey: "gigi.weeklyHour") as? Int ?? 18
         weeklyMinute = ud.object(forKey: "gigi.weeklyMinute") as? Int ?? 0
         colorfulCards = ud.object(forKey: "gigi.colorfulCards") as? Bool ?? true
-        calSync = ud.object(forKey: "gigi.calSync") as? Bool ?? true
         defaultDuration = ud.string(forKey: "gigi.defaultDuration") ?? "30m"
         defaultPriority = Priority(rawValue: ud.string(forKey: "gigi.defaultPriority") ?? "") ?? .medium
         defaultTaskSort = TaskSort(rawValue: ud.string(forKey: "gigi.defaultTaskSort") ?? "") ?? .priority
         defaultCategory = ud.string(forKey: "gigi.defaultCategory") ?? ""
-        nextId = max(nextId, ud.integer(forKey: "gigi.nextId"))
         nextCatId = max(nextCatId, ud.integer(forKey: "gigi.nextCatId"))
-        updateWidget()
+        reloadTasksFromUserDefaults()
     }
 
+    /// Updates ages, and moves sessions left unfinished on an earlier day to the same time today.
     func autoUpdateAges() {
         let cal = Calendar.current
-        let today = cal.startOfDay(for: Date())
+        let today = cal.startOfDay(for: Env.now)
         let isoFmt = ISO8601DateFormatter.localDate()
-        isoFmt.formatOptions = [.withFullDate]
-        isoFmt.timeZone = .current
+        func days(since iso: String?, until end: Date = today) -> Int? {
+            guard let iso, let d = isoFmt.date(from: iso) else { return nil }
+            return max(0, cal.dateComponents([.day], from: d, to: end).day ?? 0)
+        }
         var changed = false
         for i in tasks.indices {
-            if let created = tasks[i].createdDate, let d = isoFmt.date(from: created) {
-                let days = cal.dateComponents([.day], from: cal.startOfDay(for: d), to: today).day ?? 0
-                if tasks[i].age != days { tasks[i].age = max(0, days); changed = true }
+            // A finished task stops ageing. Stars and average days are worked out from its age.
+            let until: Date? = switch tasks[i].state {
+            case .completed: tasks[i].completedDateLabel.flatMap(isoFmt.date(from:))
+            case .deleted: tasks[i].deletedDateLabel.flatMap(isoFmt.date(from:))
+            default: today
             }
-            if tasks[i].state == .waiting, let since = tasks[i].waitingSince, let d = isoFmt.date(from: since) {
-                let days = cal.dateComponents([.day], from: cal.startOfDay(for: d), to: today).day ?? 0
-                if tasks[i].waitingDays != days { tasks[i].waitingDays = max(0, days); changed = true }
+            if let until, let n = days(since: tasks[i].createdDate, until: until), tasks[i].age != n {
+                tasks[i].age = n; changed = true
             }
-            // Roll past-date booked tasks forward to tomorrow at the same time
-            if tasks[i].state == .booked,
-               let bd = tasks[i].bookedDate,
-               let bookedDay = isoFmt.date(from: bd),
-               cal.startOfDay(for: bookedDay) < today {
+            if tasks[i].state == .waiting, let n = days(since: tasks[i].waitingSince), tasks[i].waitingDays != n {
+                tasks[i].waitingDays = n; changed = true
+            }
+            // One that ran past midnight ended today, so the "session ended" prompt handles it instead.
+            if tasks[i].state == .booked, let bd = tasks[i].bookedDate, let day = isoFmt.date(from: bd), day < today,
+               endDate(of: tasks[i]).map({ $0 < today }) ?? true {
+                let oldStart = startDate(of: tasks[i])
                 tasks[i].bookedDate = isoFmt.string(from: today)
-                tasks[i].age += 1
                 tasks[i].autoRolled = true
-                notifSvc.cancelSessionEnd(taskId: tasks[i].id)
+                tasks[i].carriedDays = (tasks[i].carriedDays ?? 0) + (cal.dateComponents([.day], from: day, to: today).day ?? 0)
                 changed = true
+                if tasks[i].calendarEventId != nil, let oldStart, let newStart = startDate(of: tasks[i]) {
+                    calendarSvc.moveEvent(id: tasks[i].calendarEventId, title: tasks[i].title, from: oldStart, to: newStart)
+                }
             }
         }
-        if changed {
-            save()
-            for task in tasks where task.state == .booked {
-                scheduleSessionEndNotification(for: task)
-            }
-        }
+        if changed { save() }
     }
 
     // MARK: Computed
+    /// When the session ends, which can be the day after it's booked for.
+    func endDate(of task: GTask) -> Date? {
+        guard task.endTime != nil, let start = startDate(of: task) else { return nil }
+        return start.addingTimeInterval(Double(endTimeMinutes(task) - timeToMinutes(task.startTime, task.period)) * 60)
+    }
+
+    /// The session has ended and the task is still open.
+    func isLapsed(_ task: GTask) -> Bool {
+        guard task.state == .booked, let end = endDate(of: task) else { return false }
+        return end <= Env.now
+    }
+
+    /// The task to ask "did you finish it?" about.
     var lapsedTask: GTask? {
         guard lapsedAlert else { return nil }
-        let now = Date()
-        let nowMins = Calendar.current.component(.hour, from: now) * 60
-                    + Calendar.current.component(.minute, from: now)
-        let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
-        let todayStr = isoFmt.string(from: now)
+        let today = Calendar.current.startOfDay(for: Env.now)
         return tasks.first { t in
-            guard t.state == .booked, !dismissedLapseIds.contains(t.id),
-                  t.endTime != nil, t.period != nil else { return false }
-            if let bd = t.bookedDate, bd != todayStr { return false }
-            return nowMins > endTimeMinutes(t)
+            isLapsed(t) && !dismissedLapseIds.contains(t.id) && (endDate(of: t) ?? .distantPast) >= today
         }
     }
 
     var waitingTasks: [GTask] { tasks.filter { $0.state == .waiting } }
     var hasOverdueWaiting: Bool { waitingTasks.contains { isFollowUpDue($0) } }
+    /// Ended unfinished, or carried over from an earlier day (whatever its new time is).
     var lapsedTasks: [GTask] {
-        let now = Date()
-        let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
-        let todayStr = isoFmt.string(from: now)
-        let nowMins = Calendar.current.component(.hour, from: now) * 60
-                    + Calendar.current.component(.minute, from: now)
-        return tasks.filter { t in
-            guard t.state == .booked else { return false }
-            // Carried-forward tasks always need attention regardless of time
-            if t.autoRolled == true { return true }
-            // Time-based: end time passed today
-            guard let bd = t.bookedDate, bd == todayStr,
-                  t.endTime != nil, t.period != nil else { return false }
-            return nowMins > endTimeMinutes(t)
-        }
-        .sorted { timeToMinutes($0.startTime, $0.period) < timeToMinutes($1.startTime, $1.period) }
+        soonestFirst(tasks.filter { $0.state == .booked && ($0.autoRolled == true || isLapsed($0)) })
     }
     var scheduledTasks: [GTask] {
-        let now = Date()
-        let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
-        let todayStr = isoFmt.string(from: now)
-        let nowMins = Calendar.current.component(.hour, from: now) * 60
-                    + Calendar.current.component(.minute, from: now)
-        return tasks.filter { t in
-            guard t.state == .booked else { return false }
-            // Carried-forward tasks belong in Lapsed, not Scheduled
-            if t.autoRolled == true { return false }
-            if let bd = t.bookedDate, bd == todayStr,
-               t.endTime != nil, t.period != nil,
-               nowMins > endTimeMinutes(t) { return false }
-            return true
-        }
-        .sorted { timeToMinutes($0.startTime, $0.period) < timeToMinutes($1.startTime, $1.period) }
+        soonestFirst(tasks.filter { $0.state == .booked && $0.autoRolled != true && !isLapsed($0) })
+    }
+    private func soonestFirst(_ list: [GTask]) -> [GTask] {
+        let today = CalDay.iso(CalDay.today)
+        func key(_ t: GTask) -> (String, Int) { (t.bookedDate ?? today, timeToMinutes(t.startTime, t.period)) }
+        return list.sorted { key($0) < key($1) }
     }
     var todaysScheduledTasks: [GTask] {
         let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
-        let todayStr = isoFmt.string(from: Date())
+        let todayStr = isoFmt.string(from: Env.now)
         return tasks.filter { t in
             guard t.state == .booked else { return false }
             if let bd = t.bookedDate { return bd == todayStr }
@@ -677,9 +693,15 @@ final class AppStore {
     /// For the History screen, latest first.
     var completedHistory: [GTask] {
         let f = DateFormatter(); f.timeStyle = .short
+        func timeOfDay(_ stamp: Double) -> Int {
+            let c = Calendar.current.dateComponents([.hour, .minute, .second], from: Date(timeIntervalSince1970: stamp))
+            return (c.hour ?? 0) * 3600 + (c.minute ?? 0) * 60 + (c.second ?? 0)
+        }
         return completedTasks
             .map { (task: $0, day: historyDay($0.completedDateLabel),
-                    time: $0.completedTime.flatMap(f.date(from:)) ?? .distantPast, changed: $0.modifiedAt ?? 0) }
+                    time: $0.completedAt.map(timeOfDay)
+                        ?? $0.completedTime.flatMap(f.date(from:)).map { timeOfDay($0.timeIntervalSince1970) } ?? -1,
+                    changed: $0.modifiedAt ?? 0) }
             .sorted { ($0.day, $0.time, $0.changed) > ($1.day, $1.time, $1.changed) }
             .map(\.task)
     }
@@ -700,19 +722,7 @@ final class AppStore {
         f.formatOptions = [.withFullDate]
         f.timeZone = .current
         guard let d = f.date(from: s) else { return false }
-        return d <= Calendar.current.startOfDay(for: Date())
-    }
-
-    func isLapsed(_ task: GTask) -> Bool {
-        guard task.state == .booked else { return false }
-        let now = Date()
-        let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
-        let todayStr = isoFmt.string(from: now)
-        if let bd = task.bookedDate, bd != todayStr { return false }
-        let nowMins = Calendar.current.component(.hour, from: now) * 60
-                    + Calendar.current.component(.minute, from: now)
-        guard task.endTime != nil, task.period != nil else { return false }
-        return nowMins > endTimeMinutes(task)
+        return d <= Calendar.current.startOfDay(for: Env.now)
     }
 
     var tasksAlertCount: Int {
@@ -759,13 +769,19 @@ final class AppStore {
     // MARK: Mutation Helper
     private func update(_ id: Int, _ fn: (inout GTask) -> Void) {
         guard let i = tasks.firstIndex(where: { $0.id == id }) else { return }
-        fn(&tasks[i])
-        tasks[i].modifiedAt = Date().timeIntervalSince1970
+        var changed = tasks[i]
+        fn(&changed)
+        // Fields can report an edit that changes nothing. Stamping it could beat a real change made elsewhere.
+        guard changed != tasks[i] else { return }
+        tasks[i] = changed
+        tasks[i].modifiedAt = Env.now.timeIntervalSince1970
         save()
     }
 
     // MARK: Navigation
-    func openAddTask() {
+    /// `day` is set when adding from the calendar, which goes on to booking a time that day.
+    func openAddTask(on day: Date? = nil) {
+        calendarAddDay = day
         addForm = AddForm()
         addForm.category = defaultCategory
         addForm.priority = defaultPriority
@@ -801,15 +817,15 @@ final class AppStore {
 
     // MARK: Task Actions
     func completeTask(_ id: Int) {
-        let timeFmt = DateFormatter(); timeFmt.timeStyle = .short
         let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
         let completing = tasks.first(where: { $0.id == id })
         if let task = completing { removeCalendarEvent(for: task) }
-        notifSvc.cancelSessionEnd(taskId: id)
+        notifSvc.cancelReminders(taskId: id)
         update(id) { t in
             t.state = .completed
-            t.completedTime = timeFmt.string(from: Date())
-            t.completedDateLabel = isoFmt.string(from: Date())
+            t.completedAt = Env.now.timeIntervalSince1970
+            t.completedTime = ClockTime.label(Env.now)
+            t.completedDateLabel = isoFmt.string(from: Env.now)
             t.calendarEventId = nil
         }
         if showDetail && selectedTaskId == id { goBack() }
@@ -821,10 +837,10 @@ final class AppStore {
     func deleteTask(_ id: Int) {
         let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
         if let task = tasks.first(where: { $0.id == id }) { removeCalendarEvent(for: task) }
-        notifSvc.cancelSessionEnd(taskId: id)
+        notifSvc.cancelReminders(taskId: id)
         update(id) { t in
             t.state = .deleted
-            t.deletedDateLabel = isoFmt.string(from: Date())
+            t.deletedDateLabel = isoFmt.string(from: Env.now)
             t.calendarEventId = nil
         }
         if showDetail && selectedTaskId == id { goBack() }
@@ -834,37 +850,46 @@ final class AppStore {
     func restoreTask(_ id: Int) {
         update(id) { t in
             t.state = .unscheduled
+            t.completedAt = nil
             t.completedTime = nil
             t.completedDateLabel = nil
             t.deletedDateLabel = nil
+            t.carriedDays = nil
+            Self.clearBooking(&t)
+            Self.clearWaiting(&t)
         }
+        dismissedLapseIds.removeAll { $0 == id }
     }
 
+    private static func clearBooking(_ t: inout GTask) {
+        t.startTime = nil
+        t.endTime = nil
+        t.period = nil
+        t.bookedDate = nil
+        t.calendarEventId = nil
+        t.autoRolled = nil
+    }
+
+    private static func clearWaiting(_ t: inout GTask) {
+        t.waitingOn = nil
+        t.waitingNote = nil
+        t.followUpDate = nil
+        t.waitingSince = nil
+        t.waitingDays = 0
+    }
+
+    /// "Got It": back to its booked time if that's still ahead, otherwise unscheduled.
     func unblockTask(_ id: Int) {
-        notifSvc.cancelSessionEnd(taskId: id)
-        notifSvc.cancelFollowUp(taskId: id)
-        let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
-        let today = Calendar.current.startOfDay(for: Date())
         update(id) { t in
-            let restoreBooked: Bool = {
-                guard let bd = t.bookedDate, let d = isoFmt.date(from: bd) else { return false }
-                return Calendar.current.startOfDay(for: d) >= today
-            }()
-            if restoreBooked {
+            if let end = endDate(of: t), end > Env.now {
                 t.state = .booked
             } else {
                 t.state = .unscheduled
-                t.startTime = nil
-                t.endTime = nil
-                t.period = nil
-                t.bookedDate = nil
-                t.calendarEventId = nil
+                Self.clearBooking(&t)
             }
-            t.waitingOn = nil
-            t.waitingNote = nil
-            t.followUpDate = nil
-            t.waitingSince = nil
+            Self.clearWaiting(&t)
         }
+        if let task = tasks.first(where: { $0.id == id }), task.state == .booked { addCalendarEvent(for: task) }
         goBack()
     }
 
@@ -874,11 +899,6 @@ final class AppStore {
         update(id) { t in
             t.followUpDate = dateStr
         }
-        if let task = tasks.first(where: { $0.id == id }),
-           let waitingOn = task.waitingOn {
-            notifSvc.cancelFollowUp(taskId: id)
-            notifSvc.scheduleFollowUp(taskId: id, title: task.title, waitingOn: waitingOn, date: date)
-        }
     }
 
     /// Moves a session that ended unfinished to tomorrow at the same time. It stays in the
@@ -886,30 +906,21 @@ final class AppStore {
     func carryForward(_ id: Int) {
         let cal = Calendar.current
         guard let task = tasks.first(where: { $0.id == id }),
-              let tomorrow = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: Date())) else { return }
+              let tomorrow = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: Env.now)) else { return }
         removeCalendarEvent(for: task)
-        notifSvc.cancelSessionEnd(taskId: id)
+        let isoFmt = ISO8601DateFormatter.localDate()
+        let from = task.bookedDate.flatMap(isoFmt.date(from:)) ?? cal.startOfDay(for: Env.now)
         update(id) { t in
             t.state = .booked
-            t.age += 1
-            t.bookedDate = ISO8601DateFormatter.localDate().string(from: tomorrow)
+            t.carriedDays = (t.carriedDays ?? 0) + (cal.dateComponents([.day], from: from, to: tomorrow).day ?? 0)
+            t.bookedDate = isoFmt.string(from: tomorrow)
             t.calendarEventId = nil
             t.autoRolled = true
         }
         // Ask again when tomorrow's session ends.
         dismissedLapseIds.removeAll { $0 == id }
 
-        guard let moved = tasks.first(where: { $0.id == id }) else { return }
-        if calSync, let start = startDate(of: moved),
-           let eventId = calendarSvc.createEvent(
-               title: moved.title,
-               notes: moved.notes,
-               startDate: start,
-               durationMins: endTimeMinutes(moved) - timeToMinutes(moved.startTime, moved.period)
-           ) {
-            update(id) { $0.calendarEventId = eventId }
-        }
-        scheduleSessionEndNotification(for: moved)
+        if let moved = tasks.first(where: { $0.id == id }) { addCalendarEvent(for: moved) }
     }
 
     func dismissLapse(_ id: Int) {
@@ -920,6 +931,32 @@ final class AppStore {
         update(id) { $0.priority = p }
     }
 
+    func updateCategory(_ id: Int, _ category: String) {
+        update(id) { $0.category = category }
+    }
+
+    /// `deadline` is a date such as "2026-12-31", or empty for none.
+    func updateDeadline(_ id: Int, _ deadline: String) {
+        update(id) { $0.deadline = deadline.isEmpty ? nil : deadline }
+    }
+
+    /// A booked session keeps its start, and ends sooner or later.
+    func updateDuration(_ id: Int, _ duration: String) {
+        guard let old = tasks.first(where: { $0.id == id }), old.duration != duration else { return }
+        let onCalendar = old.calendarEventId != nil
+        if onCalendar { removeCalendarEvent(for: old) }
+        update(id) { t in
+            t.duration = duration
+            if t.startTime != nil, t.endTime != nil {
+                t.endTime = Self.storedTime(timeToMinutes(t.startTime, t.period) + Self.minutes(duration))
+            }
+            t.calendarEventId = nil
+        }
+        guard let task = tasks.first(where: { $0.id == id }), task.state == .booked else { return }
+        if !isLapsed(task) { dismissedLapseIds.removeAll { $0 == id } } // Ask again at the new end.
+        if onCalendar { addCalendarEvent(for: task) }
+    }
+
     func updateNotes(_ id: Int, _ notes: String) {
         update(id) { $0.notes = notes }
     }
@@ -928,6 +965,7 @@ final class AppStore {
         let trimmed = title.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return }
         update(id) { $0.title = trimmed }
+        renamedIds.insert(id)
     }
 
     func updateMotivation(_ id: Int, _ motivation: String) {
@@ -937,7 +975,7 @@ final class AppStore {
     func addTask() {
         let title = addForm.title.trimmingCharacters(in: .whitespaces)
         guard !title.isEmpty else { return }
-        let isoToday = { let f = ISO8601DateFormatter.localDate(); f.formatOptions = [.withFullDate]; return f.string(from: Date()) }()
+        let isoToday = { let f = ISO8601DateFormatter.localDate(); f.formatOptions = [.withFullDate]; return f.string(from: Env.now) }()
         let t = GTask(
             id: takeTaskId(),
             title: title,
@@ -953,7 +991,7 @@ final class AppStore {
             waitingDays: 0, completedTime: nil, completedDateLabel: nil, deletedDateLabel: nil,
             duration: addForm.duration,
             createdDate: isoToday,
-            modifiedAt: Date().timeIntervalSince1970
+            modifiedAt: Env.now.timeIntervalSince1970
         )
         tasks.append(t)
         showAddTask = false
@@ -961,9 +999,9 @@ final class AppStore {
         addForm.category = defaultCategory
         addForm.priority = defaultPriority
         addForm.duration = defaultDuration
-        if calendarAddMode {
-            calendarAddMode = false
-            openBookTime(for: t.id)
+        if let day = calendarAddDay {
+            calendarAddDay = nil
+            openBookTime(for: t.id, on: day)
         }
         save()
     }
@@ -972,45 +1010,42 @@ final class AppStore {
         let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
         let waitingOn = waitForm.name.isEmpty ? "Someone" : waitForm.name
         let followUpDateStr = waitForm.followUpDate.isEmpty ? nil : waitForm.followUpDate
+        // Its time stays on the task, in case "Got It" comes first, but not on the calendar.
+        if let task = tasks.first(where: { $0.id == id }) { removeCalendarEvent(for: task) }
         update(id) { t in
             t.state = .waiting
             t.autoRolled = nil
+            t.calendarEventId = nil
             t.waitingOn = waitingOn
             t.waitingNote = waitForm.note.isEmpty ? nil : waitForm.note
             t.followUpDate = followUpDateStr
             t.waitingDays = 0
-            t.waitingSince = isoFmt.string(from: Date())
-        }
-        if let dateStr = followUpDateStr,
-           let fireDate = isoFmt.date(from: dateStr),
-           let task = tasks.first(where: { $0.id == id }) {
-            notifSvc.scheduleFollowUp(taskId: id, title: task.title, waitingOn: waitingOn, date: fireDate)
+            t.waitingSince = isoFmt.string(from: Env.now)
         }
         showWaitingSheet = false
         waitForm = WaitForm()
         if showDetail && selectedTaskId == id { goBack() }
     }
 
-    func openBookTime(for id: Int) {
+    func openBookTime(for id: Int, on day: Date? = nil) {
         selectedTaskId = id
         let task = tasks.first(where: { $0.id == id })
         var form = BookForm(duration: task?.duration ?? defaultDuration)
-        if let pending = pendingBookDate {
-            form.date = pending
-            pendingBookDate = nil
+        if let day {
+            form.date = max(day, Calendar.current.startOfDay(for: Env.now))
         } else if let bd = task?.bookedDate {
             let isoFmt = ISO8601DateFormatter.localDate()
             isoFmt.formatOptions = [.withFullDate]
             isoFmt.timeZone = .current
             if let d = isoFmt.date(from: bd) {
-                let today = Calendar.current.startOfDay(for: Date())
+                let today = Calendar.current.startOfDay(for: Env.now)
                 let booked = Calendar.current.startOfDay(for: d)
                 form.date = booked < today ? today : booked
             }
         }
         // Pre-fill time: the existing booked time when rescheduling, else the next quarter hour.
         // A slot that has already passed can't be booked, so it gets the next quarter hour too.
-        let cal = Calendar.current, now = Date()
+        let cal = Calendar.current, now = Env.now
         var slotIsUsable = false
         if let s = task?.startTime, let p = task?.period {
             let parts = s.split(separator: ":").compactMap { Int($0) }
@@ -1032,29 +1067,23 @@ final class AppStore {
         showBookTime = true
     }
 
-    func bookTask(_ id: Int) {
-        let today = Calendar.current.startOfDay(for: Date())
+    func bookTask(_ id: Int, asksForCalendar: Bool = true) {
+        let today = Calendar.current.startOfDay(for: Env.now)
         if bookForm.date < today { bookForm.date = today }
-        let mins = ["15m": 15, "30m": 30, "45m": 45, "1h": 60, "2h": 120][bookForm.duration] ?? 60
+        let mins = Self.minutes(bookForm.duration)
         var h24 = bookForm.hour
         if bookForm.period == "PM" && h24 != 12 { h24 += 12 }
         if bookForm.period == "AM" && h24 == 12 { h24 = 0 }
         let startTotal = h24 * 60 + bookForm.minute
-        let endTotal = startTotal + mins
-        let eh24 = (endTotal / 60) % 24
-        let em = endTotal % 60
-        let endH12 = eh24 == 0 ? 12 : (eh24 > 12 ? eh24 - 12 : eh24)
         let start = "\(bookForm.hour):\(String(format: "%02d", bookForm.minute))"
-        let end = "\(endH12):\(String(format: "%02d", em))"
+        let end = Self.storedTime(startTotal + mins)
 
-        // Remove old calendar event if rescheduling
-        if let existing = tasks.first(where: { $0.id == id }) {
-            removeCalendarEvent(for: existing)
-        }
         let cal = Calendar.current
         let startDate = cal.date(bySettingHour: h24, minute: bookForm.minute, second: 0,
                                  of: bookForm.date) ?? bookForm.date
-        guard startDate >= Date() else { return }
+        guard startDate >= Env.now else { return }
+        // Remove old calendar event if rescheduling
+        if let existing = tasks.first(where: { $0.id == id }) { removeCalendarEvent(for: existing) }
         dismissedLapseIds.removeAll { $0 == id } // Ask again when the new session ends.
         let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
         let isoDate = isoFmt.string(from: bookForm.date)
@@ -1070,22 +1099,8 @@ final class AppStore {
             t.autoRolled = nil
         }
 
-        if calSync, let task = tasks.first(where: { $0.id == id }) {
-            let eventId = calendarSvc.createEvent(
-                title: task.title,
-                notes: task.notes,
-                startDate: startDate,
-                durationMins: mins
-            )
-            if let eventId {
-                update(id) { $0.calendarEventId = eventId }
-            }
-        }
-
+        if let task = tasks.first(where: { $0.id == id }) { addCalendarEvent(for: task, asks: asksForCalendar) }
         showBookTime = false
-        if let booked = tasks.first(where: { $0.id == id }) {
-            scheduleSessionEndNotification(for: booked)
-        }
         goBack()
     }
 
@@ -1102,7 +1117,7 @@ final class AppStore {
             if let old = oldName, old != name {
                 for i in tasks.indices where tasks[i].category == old {
                     tasks[i].category = name
-                    tasks[i].modifiedAt = Date().timeIntervalSince1970
+                    tasks[i].modifiedAt = Env.now.timeIntervalSince1970
                 }
                 if defaultCategory == old { defaultCategory = name }
             }
@@ -1122,7 +1137,7 @@ final class AppStore {
         if let n = catName {
             for i in tasks.indices where tasks[i].category == n {
                 tasks[i].category = ""
-                tasks[i].modifiedAt = Date().timeIntervalSince1970
+                tasks[i].modifiedAt = Env.now.timeIntervalSince1970
             }
             if defaultCategory == n { defaultCategory = "" }
         }
@@ -1138,7 +1153,7 @@ final class AppStore {
 
     var externalConflictingEvent: EKEvent? {
         guard calSync else { return nil }
-        let mins = ["15m": 15, "30m": 30, "45m": 45, "1h": 60, "2h": 120][bookForm.duration] ?? 60
+        let mins = Self.minutes(bookForm.duration)
         var h = bookForm.hour
         if bookForm.period == "PM" && h != 12 { h += 12 }
         if bookForm.period == "AM" && h == 12 { h = 0 }
@@ -1167,162 +1182,52 @@ final class AppStore {
         }
     }
 
-    func requestMorningNotificationIfNeeded() {
-        guard morningSummary else { return }
-        Task {
-            let granted = await notifSvc.requestPermission()
-            if !granted {
-                await MainActor.run { morningSummary = false; save() }
-            } else {
-                await MainActor.run { scheduleMorningNotification() }
-            }
-        }
-    }
+    /// Replaces the notifications waiting to be sent with what the tasks call for now.
+    func refreshReminders() { notifSvc.replaceAll(with: reminders) }
 
-    func scheduleMorningNotification() {
-        guard morningSummary else {
-            notifSvc.cancelMorningSummary()
+    /// Asks if the user hasn't been asked yet. Returns false if notifications are off for GiGi.
+    func requestNotifications() async -> Bool { await notifSvc.requestPermission() }
+
+    func notificationsAreOff() async -> Bool { await notifSvc.authorizationStatus() == .denied }
+
+    /// Puts a booked task on the calendar. The first time, `asks` for access, so it's clear what it's for.
+    private func addCalendarEvent(for task: GTask, asks: Bool = false) {
+        guard calSync, let start = startDate(of: task), let end = endDate(of: task) else { return }
+        if asks && calendarSvc.canAsk {
+            Task {
+                if await calendarSvc.requestAccess() {
+                    if let now = tasks.first(where: { $0.id == task.id }), now.state == .booked { addCalendarEvent(for: now) }
+                } else {
+                    calSync = false
+                    save()
+                }
+            }
             return
         }
-        let lapsed = lapsedTasks.count
-        let unsched = unscheduledTasks.count
-        let followUp = waitingTasks.filter { isFollowUpDue($0) }.count
-        var parts: [String] = []
-        if lapsed > 0 { parts.append(String(format: String(localized: "%lld lapsed"), lapsed)) }
-        if unsched > 0 { parts.append(String(format: String(localized: "%lld unscheduled"), unsched)) }
-        if followUp > 0 { parts.append(followUp == 1
-            ? String(format: String(localized: "%lld follow-up"), followUp)
-            : String(format: String(localized: "%lld follow-ups"), followUp)) }
-        var body = parts.isEmpty ? String(localized: "All clear for today!") : parts.joined(separator: " · ")
-        // Append the "why" for today's highest-priority scheduled task that has one
-        let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]; isoFmt.timeZone = .current
-        let todayStr = isoFmt.string(from: Date())
-        let todayTopTask = scheduledTasks
-            .filter { $0.bookedDate == todayStr }
-            .sorted { priorityRank($0.priority) < priorityRank($1.priority) }
-            .first { $0.motivation?.isEmpty == false }
-        if let m = todayTopTask?.motivation {
-            body += " — \(m)"
-        }
-        notifSvc.scheduleMorningSummary(hour: morningHour, minute: morningMinute, body: body)
-    }
-
-    private func priorityRank(_ p: Priority) -> Int {
-        switch p { case .high: 0; case .medium: 1; case .low: 2 }
-    }
-
-    // MARK: Session End Notifications
-
-    func scheduleSessionEndNotification(for task: GTask) {
-        guard lapsedAlert,
-              let bd = task.bookedDate, task.endTime != nil, task.period != nil else { return }
-        let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
-        guard let dayDate = isoFmt.date(from: bd) else { return }
-        let correctedEndMins = endTimeMinutes(task)
-        guard correctedEndMins > 0 else { return }
-        let eh24 = correctedEndMins / 60
-        let em = correctedEndMins % 60
-        let cal = Calendar.current
-        guard let endDate = cal.date(bySettingHour: eh24, minute: em, second: 0, of: dayDate) else { return }
-        notifSvc.scheduleSessionEnd(taskId: task.id, title: task.title, endDate: endDate, badgeCount: tasksAlertCount + 1)
-    }
-
-    func cancelMorningNotification() {
-        notifSvc.cancelMorningSummary()
-    }
-
-    // MARK: Weekly Stats Notification
-
-    var weeklyTimeLabel: String { ClockTime.label(weeklyHour * 60 + weeklyMinute) }
-
-    static let weekdayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
-
-    private func weeklyStatsBody() -> String {
-        let isoFmt = ISO8601DateFormatter.localDate()
-        isoFmt.formatOptions = [.withFullDate]
-        isoFmt.timeZone = .current
-        let cal = Calendar.current
-        let now = Date()
-        let weekAgo = cal.date(byAdding: .day, value: -7, to: now) ?? now
-
-        let completedThisWeek = tasks.filter { task in
-            guard task.state == .completed,
-                  let label = task.completedDateLabel,
-                  let date = isoFmt.date(from: label) else { return false }
-            return date >= cal.startOfDay(for: weekAgo)
-        }
-
-        let count = completedThisWeek.count
-        let pending = tasks.filter {
-            $0.state == .booked || $0.state == .unscheduled || $0.state == .waiting
-        }.count
-
-        func pendingStr(_ n: Int) -> String {
-            n == 1
-                ? String(format: String(localized: "%lld task still pending."), n)
-                : String(format: String(localized: "%lld tasks still pending."), n)
-        }
-
-        guard count > 0 else {
-            let base = String(localized: "No tasks completed this week.")
-            return pending > 0 ? base + " " + pendingStr(pending) : base
-        }
-
-        let rate = String(format: "%.1f", Double(count) / 7.0)
-        var body = count == 1
-            ? String(format: String(localized: "%lld task completed \u{2014} %@/day avg."), count, rate)
-            : String(format: String(localized: "%lld tasks completed \u{2014} %@/day avg."), count, rate)
-
-        var catCounts: [String: Int] = [:]
-        for task in completedThisWeek where !task.category.isEmpty {
-            catCounts[task.category, default: 0] += 1
-        }
-        if let top = catCounts.max(by: { $0.value < $1.value }), catCounts.count > 1 {
-            body += " " + String(format: String(localized: "Top: %@."), top.key)
-        }
-        if pending > 0 {
-            body += " " + pendingStr(pending)
-        }
-        // Surface the "why" behind a completed task as a motivational close
-        if let highlight = completedThisWeek.first(where: { $0.motivation?.isEmpty == false }),
-           let motivation = highlight.motivation {
-            body += " \"\(highlight.title)\" — \(motivation)"
-        }
-        return body
-    }
-
-    func scheduleWeeklyStatsNotification() {
-        guard weeklyStats else {
-            notifSvc.cancelWeeklySummary()
-            return
-        }
-        notifSvc.scheduleWeeklySummary(weekday: weeklyDay, hour: weeklyHour, minute: weeklyMinute, body: weeklyStatsBody())
-    }
-
-    func requestWeeklyStatsNotificationIfNeeded() {
-        guard weeklyStats else { return }
-        Task {
-            let granted = await notifSvc.requestPermission()
-            if !granted {
-                await MainActor.run { weeklyStats = false; save() }
-            } else {
-                await MainActor.run { scheduleWeeklyStatsNotification() }
-            }
+        let mins = Int(end.timeIntervalSince(start) / 60)
+        if let eventId = calendarSvc.createEvent(title: task.title, notes: task.notes, startDate: start, durationMins: mins) {
+            update(task.id) { $0.calendarEventId = eventId }
         }
     }
 
-    func cancelWeeklyStatsNotification() {
-        notifSvc.cancelWeeklySummary()
+    private func renameCalendarEvents() {
+        for id in renamedIds {
+            guard let t = tasks.first(where: { $0.id == id }), let eventId = t.calendarEventId else { continue }
+            calendarSvc.renameEvent(id: eventId, to: t.title)
+        }
+        renamedIds = []
     }
 
     private func removeCalendarEvent(for task: GTask) {
-        guard let eid = task.calendarEventId else { return }
-        calendarSvc.deleteEvent(id: eid)
+        guard task.calendarEventId != nil, let start = startDate(of: task) else { return }
+        calendarSvc.deleteEvent(id: task.calendarEventId, title: task.title, start: start)
     }
+
+    static let weekdayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
 
     // MARK: Conflict Detection
     func conflictingTask(hour: Int, minute: Int, period: String, duration: String, excludeId: Int? = nil) -> GTask? {
-        let mins = ["15m": 15, "30m": 30, "45m": 45, "1h": 60, "2h": 120][duration] ?? 60
+        let mins = Self.minutes(duration)
         var h = hour
         if period == "PM" && h != 12 { h += 12 }
         if period == "AM" && h == 12 { h = 0 }
@@ -1332,7 +1237,7 @@ final class AppStore {
         let targetDate = isoFmt.string(from: bookForm.date)
         return tasks.first { t in
             guard t.state == .booked, t.id != excludeId else { return false }
-            let taskDate = t.bookedDate ?? isoFmt.string(from: Date())
+            let taskDate = t.bookedDate ?? isoFmt.string(from: Env.now)
             if taskDate != targetDate { return false }
             let es = timeToMinutes(t.startTime, t.period)
             let ee = endTimeMinutes(t)
@@ -1340,11 +1245,30 @@ final class AppStore {
         }
     }
 
+    /// Another booked task whose session runs into this one's.
+    func overlap(with task: GTask) -> GTask? {
+        guard task.state == .booked, let start = startDate(of: task), let end = endDate(of: task) else { return nil }
+        return tasks.first { t in
+            guard t.id != task.id, t.state == .booked, let s = startDate(of: t), let e = endDate(of: t) else { return false }
+            return start < e && end > s
+        }
+    }
+
+    // MARK: Durations
+    static let durations = ["15m", "30m", "45m", "1h", "2h"]
+    static func minutes(_ duration: String) -> Int {
+        ["15m": 15, "30m": 30, "45m": 45, "1h": 60, "2h": 120][duration] ?? 60
+    }
+    /// Minutes since midnight as tasks store it: "1:05", with AM or PM kept separately.
+    private static func storedTime(_ minutes: Int) -> String {
+        let h = (minutes / 60) % 24
+        return "\(h % 12 == 0 ? 12 : h % 12):\(String(format: "%02d", minutes % 60))"
+    }
+
     // MARK: Starter categories
+    /// As many as the free plan includes. People who already have GiGi keep the ones they have.
     static let starterCategories: [GCategory] = [
         GCategory(id:1,name:"Work",color:"#3D5AFE"),
-        GCategory(id:2,name:"Design",color:"#4CAF50"),
-        GCategory(id:3,name:"Dev",color:"#FF9800"),
         GCategory(id:4,name:"Meetings",color:"#FF6B9D"),
         GCategory(id:5,name:"Client",color:"#9C27B0"),
     ]

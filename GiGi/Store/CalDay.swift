@@ -9,7 +9,7 @@ enum CalDay {
     }
     private static var epoch: Date { cal.date(from: DateComponents(year: 2020, month: 1, day: 5))! }
 
-    static var today: Int { index(of: Date()) }
+    static var today: Int { index(of: Env.now) }
 
     static func index(of date: Date) -> Int {
         cal.dateComponents([.day], from: epoch, to: cal.startOfDay(for: date)).day ?? 0

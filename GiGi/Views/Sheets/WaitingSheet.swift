@@ -95,23 +95,21 @@ struct WaitingSheet: View {
         .presentationBackground(C.bg)
         #endif
         .onAppear {
-            if store.waitForm.followUpDate.isEmpty {
-                let f = ISO8601DateFormatter.localDate(); f.formatOptions = [.withFullDate]; f.timeZone = .current
-                let threeDays = Calendar.current.date(byAdding: .day, value: 3, to: Date()) ?? Date()
-                store.waitForm.followUpDate = f.string(from: threeDays)
-            }
+            // Always start fresh: what was typed for a cancelled task must not show up on the next one.
+            store.waitForm = WaitForm()
+            store.waitForm.followUpDate = CalDay.iso(CalDay.today + 3)
         }
     }
 
     private var tomorrow: Date {
-        Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: Date())) ?? Date()
+        Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: Env.now)) ?? Env.now
     }
 
     private var followUpBinding: Binding<Date> {
         Binding(
             get: {
                 let f = ISO8601DateFormatter.localDate(); f.formatOptions = [.withFullDate]; f.timeZone = .current
-                return f.date(from: store.waitForm.followUpDate) ?? Date()
+                return f.date(from: store.waitForm.followUpDate) ?? Env.now
             },
             set: { d in
                 let f = ISO8601DateFormatter.localDate(); f.formatOptions = [.withFullDate]; f.timeZone = .current

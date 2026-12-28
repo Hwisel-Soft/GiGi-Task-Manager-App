@@ -108,9 +108,11 @@ struct CalendarView: View {
                             Image(systemName: "chevron.left")
                                 .font(.callout.weight(.semibold))
                                 .foregroundColor(C.primary)
-                                .frame(width: 36, height: 36)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel("Previous week")
 
                         Text(weekRangeLabel)
                             .font(.title.weight(.heavy))
@@ -122,9 +124,11 @@ struct CalendarView: View {
                             Image(systemName: "chevron.right")
                                 .font(.callout.weight(.semibold))
                                 .foregroundColor(C.primary)
-                                .frame(width: 36, height: 36)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel("Next week")
                     }
 
                     // Week strip
@@ -147,8 +151,11 @@ struct CalendarView: View {
                                 }
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 8)
+                                .contentShape(Rectangle()) // Or only the digits themselves could be tapped.
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel(CalDay.date(day).formatted(date: .complete, time: .omitted))
+                            .accessibilityAddTraits(store.calDay == day ? .isSelected : [])
                         }
                     }
                     .padding(.horizontal, 14)
@@ -194,9 +201,7 @@ struct CalendarView: View {
 
             // FAB
             Button {
-                store.pendingBookDate = CalDay.date(store.calDay)
-                store.calendarAddMode = true
-                store.openAddTask()
+                store.openAddTask(on: CalDay.date(store.calDay))
             } label: {
                 ZStack {
                     Circle()
@@ -294,6 +299,7 @@ struct CalendarView: View {
                     .font(.body)
                     .foregroundColor(iconColor)
             }
+            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(task.title)
                     .font(.subheadline.bold())
@@ -443,8 +449,8 @@ struct UnscheduledDrawer: View {
                                         Text(task.priority.label)
                                             .font(.caption2)
                                             .foregroundColor(C.priorityColor(task.priority))
-                                        if task.age > 0 {
-                                            Text("\(task.age)d")
+                                        if let days = task.carriedDays, days > 0 {
+                                            Text("\(days)d")
                                                 .font(.caption2)
                                                 .foregroundColor(C.muted)
                                         }
@@ -452,7 +458,6 @@ struct UnscheduledDrawer: View {
                                 }
                                 Spacer()
                                 Button {
-                                    store.calendarAddMode = false
                                     store.openBookTime(for: task.id)
                                 } label: {
                                     Text("Schedule")

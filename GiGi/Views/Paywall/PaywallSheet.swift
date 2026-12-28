@@ -34,6 +34,8 @@ struct PaywallSheet: View {
                 }
             }
             .background(C.bg)
+            // The App Store may have been out of reach when GiGi opened.
+            .task { if subStore.annual == nil || subStore.monthly == nil { await subStore.loadProducts() } }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Not Now") { dismiss() }
@@ -131,14 +133,14 @@ struct PaywallSheet: View {
             planCard(
                 id: SubscriptionStore.annualId,
                 title: "Annual",
-                price: subStore.annual?.displayPrice ?? "$14.99",
+                price: subStore.annual?.displayPrice ?? "—",
                 period: "per year",
-                badge: "Save 37%"
+                badge: subStore.yearlySaving.map { String(localized: "Save \($0)%") }
             )
             planCard(
                 id: SubscriptionStore.monthlyId,
                 title: "Monthly",
-                price: subStore.monthly?.displayPrice ?? "$1.99",
+                price: subStore.monthly?.displayPrice ?? "—",
                 period: "per month",
                 badge: nil
             )
@@ -299,6 +301,7 @@ struct ProLockedView: View {
             Image(systemName: icon)
                 .font(.system(size: 44))
                 .foregroundColor(C.muted)
+                .accessibilityHidden(true)
             Text(featureName)
                 .font(.title3.weight(.heavy))
                 .foregroundColor(C.text)

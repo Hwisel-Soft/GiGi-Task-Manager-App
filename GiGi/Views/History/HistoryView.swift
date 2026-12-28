@@ -1,7 +1,9 @@
 import SwiftUI
 
+/// Finished tasks and insights are Pro. Deleted tasks are open to everyone, so a mistake can be undone.
 struct HistoryView: View {
     @Environment(AppStore.self) var store
+    @Environment(SubscriptionStore.self) private var subStore
     private var C: GColors { store.C }
 
     var body: some View {
@@ -24,6 +26,7 @@ struct HistoryView: View {
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 8)
                                 .background(store.historySubTab == tab ? C.primaryLight : Color.clear)
+                                .contentShape(Rectangle())
                                 .clipShape(Capsule())
                         }
                         .buttonStyle(.plain)
@@ -40,9 +43,11 @@ struct HistoryView: View {
 
             // Content
             switch store.historySubTab {
-            case .completed: completedList
             case .deleted: deletedList
-            case .insights: InsightsView()
+            case .completed where subStore.isPro: completedList
+            case .insights where subStore.isPro: InsightsView()
+            case .completed: ProLockedView(featureName: "Completed Tasks", icon: "clock.arrow.circlepath")
+            case .insights: ProLockedView(featureName: "Insights", icon: "chart.bar.fill")
             }
         }
         .background(C.bg)
@@ -94,6 +99,10 @@ struct HistoryView: View {
         return df.string(from: d)
     }
 
+    private func finishedAt(_ task: GTask) -> String? {
+        task.completedAt.map { ClockTime.label(Date(timeIntervalSince1970: $0)) } ?? task.completedTime
+    }
+
     @ViewBuilder
     func historyCard(_ task: GTask, isCompleted: Bool) -> some View {
         HStack(spacing: 12) {
@@ -104,7 +113,7 @@ struct HistoryView: View {
                     .strikethrough(isCompleted, color: C.muted)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 6) {
-                    if isCompleted, let t = task.completedTime, let d = formatDateLabel(task.completedDateLabel) {
+                    if isCompleted, let t = finishedAt(task), let d = formatDateLabel(task.completedDateLabel) {
                         Text("\(d) · \(t)")
                             .font(.caption)
                             .foregroundColor(C.muted)
@@ -135,6 +144,7 @@ struct HistoryView: View {
                     .clipShape(Circle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Restore Task")
         }
         .padding(14)
         .background(C.card)
@@ -166,7 +176,7 @@ struct InsightsView: View {
         let all = store.tasks
         guard store.insightsPeriod != .allTime else { return all }
         let cal = Calendar.current
-        let now = Date()
+        let now = Env.now
         let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
         let (start, end): (Date, Date)
         switch store.insightsPeriod {
@@ -218,6 +228,7 @@ struct InsightsView: View {
                                     .padding(.horizontal, 14)
                                     .padding(.vertical, 8)
                                     .background(store.insightsPeriod == p ? C.primaryLight : Color.clear)
+                                    .contentShape(Rectangle())
                                     .overlay(Capsule().stroke(store.insightsPeriod == p ? C.primary : C.border, lineWidth: 1.5))
                                     .clipShape(Capsule())
                             }
@@ -267,6 +278,7 @@ struct InsightsView: View {
                         }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
                 .background(C.card)
                 .clipShape(RoundedRectangle(cornerRadius: 16))
