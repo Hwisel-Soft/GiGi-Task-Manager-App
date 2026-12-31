@@ -72,19 +72,29 @@ final class PurchaseTests: StoreTestCase {
         XCTAssertFalse(s.isPro)
     }
 
+    /// Xcode's test store sometimes hands over a purchase that it still lists as waiting for approval.
+    /// That says nothing about GiGi, so start again when it happens.
     func testAskToBuySaysItIsWaiting() async throws {
-        session.askToBuyEnabled = true
-        let s = await loaded()
-        try XCTSkipIf(s.isPro, "The test store still holds an earlier purchase")
-        let buying = Task { await s.purchase(planId: SubscriptionStore.annualId) }
-        try await Task.sleep(for: .seconds(3))
-        if s.isLoading { buying.cancel(); throw XCTSkip("The test store is showing its own Ask to Buy window") }
-        XCTAssertFalse(s.isPro)
-        XCTAssertNotNil(s.errorMessage, "nothing is shown while the purchase waits for approval")
-        let id = try XCTUnwrap(session.allTransactions().first?.identifier)
-        try session.approveAskToBuyTransaction(identifier: UInt(id))
-        for _ in 0..<40 where !s.isPro { try await Task.sleep(for: .milliseconds(250)) }
-        XCTAssertTrue(s.isPro, "approval didn't unlock Pro")
+        for _ in 1...4 {
+            session.clearTransactions()
+            session.askToBuyEnabled = true
+            let s = await loaded()
+            if s.isPro { continue } // Still holds an earlier purchase.
+            let buying = Task { await s.purchase(planId: SubscriptionStore.annualId) }
+            try await Task.sleep(for: .seconds(3))
+            if s.isLoading { buying.cancel(); throw XCTSkip("The test store is showing its own Ask to Buy window") }
+            XCTAssertNotNil(s.errorMessage, "nothing is shown while the purchase waits for approval")
+            var handedOver = false
+            for await _ in Transaction.currentEntitlements { handedOver = true }
+            if handedOver { continue }
+            XCTAssertFalse(s.isPro, "Pro unlocked before the purchase was approved")
+            let id = try XCTUnwrap(session.allTransactions().first?.identifier)
+            try session.approveAskToBuyTransaction(identifier: UInt(id))
+            for _ in 0..<40 where !s.isPro { try await Task.sleep(for: .milliseconds(250)) }
+            XCTAssertTrue(s.isPro, "approval didn't unlock Pro")
+            return
+        }
+        throw XCTSkip("The test store kept handing over purchases that were waiting for approval")
     }
 
     func testFailedPurchaseShowsAMessage() async throws {

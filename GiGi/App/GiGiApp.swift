@@ -112,6 +112,7 @@ struct RootView: View {
                     .animation(.easeIn(duration: 0.2), value: true)
             }
         }
+        .modifier(RatingPromptModifier())
         .onReceive(Timer.publish(every: 60, on: .main, in: .common).autoconnect()) { _ in
             timerTick += 1
             store.updateBadge()

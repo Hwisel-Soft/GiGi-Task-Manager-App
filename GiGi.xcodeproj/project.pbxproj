@@ -68,6 +68,8 @@
 		57E38F5A47B8EE99E86E781C /* PurchaseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 490E8E8F9E55220AAF999632 /* PurchaseTests.swift */; };
 		5BD7FE0A427A985B6C985B41 /* AppShortcutsLocalizations.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = DAA34E6A58989CC1A6A44345 /* AppShortcutsLocalizations.xcstrings */; };
 		60BB8597178233E3CE583C08 /* AddTaskIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18BA4C279BDC57A2103DEE6C /* AddTaskIntent.swift */; };
+		60CC26C809DB162826776A28 /* RatingPromptTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 091A3F82B568CAF354487281 /* RatingPromptTests.swift */; };
+		627B611348883D4B329AB776 /* RatingPrompt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DACFA523439D4485E60C77D /* RatingPrompt.swift */; };
 		635511FAF6D43E908112B2C2 /* TaskDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FB4A1EE6E512439E3F7A83F /* TaskDetailView.swift */; };
 		6518AC3078ECE662F8177C09 /* CalendarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15408D98CBFB22B8D3105BF7 /* CalendarView.swift */; };
 		6664FCA8BBDCDCBA9FCC965E /* TaskMerge.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7428FE60E6B17C9E310A229 /* TaskMerge.swift */; };
@@ -134,6 +136,7 @@
 		F102780049CCFAA7CF565C7C /* GiGiWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9873C2D810FE35BDEDB307D9 /* GiGiWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		F8DBA7B6367A9E1637E2E97F /* SettingsComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2448FD029C753AAE8ED97BC /* SettingsComponents.swift */; };
 		F9826DE6B586D341703DC505 /* ClockTime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F73300409AC9CA3A6AA86D6 /* ClockTime.swift */; };
+		FD6E0317BA93E6E1C66F106C /* RatingPrompt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1DACFA523439D4485E60C77D /* RatingPrompt.swift */; };
 		FF21AD0B743B30242D5266BE /* ReminderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9493C65EE6377933FCC92692 /* ReminderTests.swift */; };
 		FF4B1137E4EF212983A2C752 /* GiGiWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9665F91915D7E31535199A78 /* GiGiWidget.swift */; };
 		FF79C73980F74E3392D9CE69 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7C879B607EBA2440BBFB67A /* WidgetSnapshot.swift */; };
@@ -181,11 +184,13 @@
 		047D2C367AD1615EF6D7001B /* GiGi.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = GiGi.entitlements; sourceTree = "<group>"; };
 		058DB3B3DA8101FD5C8A5200 /* SubscriptionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionStore.swift; sourceTree = "<group>"; };
 		08C4040C5A5E5D7A96CD3799 /* SiriAndTimeZoneTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiriAndTimeZoneTests.swift; sourceTree = "<group>"; };
+		091A3F82B568CAF354487281 /* RatingPromptTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RatingPromptTests.swift; sourceTree = "<group>"; };
 		0BDEACCC8A4B63B27CDD8CAA /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
 		11EB047E2536CF72859C9386 /* ArtKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtKit.swift; sourceTree = "<group>"; };
 		15408D98CBFB22B8D3105BF7 /* CalendarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarView.swift; sourceTree = "<group>"; };
 		18BA4C279BDC57A2103DEE6C /* AddTaskIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddTaskIntent.swift; sourceTree = "<group>"; };
 		1BD78755732FD1C2C485074A /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
+		1DACFA523439D4485E60C77D /* RatingPrompt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RatingPrompt.swift; sourceTree = "<group>"; };
 		1E1855336F5387C5819FA20D /* Env.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Env.swift; sourceTree = "<group>"; };
 		1FB4A1EE6E512439E3F7A83F /* TaskDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskDetailView.swift; sourceTree = "<group>"; };
 		232811B97DAEC0A58505F3B9 /* GiGiTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = GiGiTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -347,6 +352,7 @@
 				763DE4CB05F11A345FBC150C /* GiGi.storekit */,
 				5948FCCD4393D1F0718D55DB /* ProgressTests.swift */,
 				490E8E8F9E55220AAF999632 /* PurchaseTests.swift */,
+				091A3F82B568CAF354487281 /* RatingPromptTests.swift */,
 				9493C65EE6377933FCC92692 /* ReminderTests.swift */,
 				08C4040C5A5E5D7A96CD3799 /* SiriAndTimeZoneTests.swift */,
 				8E125F8D019EEEA037DCE28C /* Support.swift */,
@@ -400,6 +406,7 @@
 				3F73300409AC9CA3A6AA86D6 /* ClockTime.swift */,
 				1E1855336F5387C5819FA20D /* Env.swift */,
 				A09A72820C7EDF45CD007C15 /* ProgressStats.swift */,
+				1DACFA523439D4485E60C77D /* RatingPrompt.swift */,
 				058DB3B3DA8101FD5C8A5200 /* SubscriptionStore.swift */,
 				C7428FE60E6B17C9E310A229 /* TaskMerge.swift */,
 				C7C879B607EBA2440BBFB67A /* WidgetSnapshot.swift */,
@@ -774,6 +781,7 @@
 				4B6854D23AA767E55FA31FAF /* EditingAndCarryTests.swift in Sources */,
 				785EEB082E5A1CD957CDD5DD /* ProgressTests.swift in Sources */,
 				57E38F5A47B8EE99E86E781C /* PurchaseTests.swift in Sources */,
+				60CC26C809DB162826776A28 /* RatingPromptTests.swift in Sources */,
 				FF21AD0B743B30242D5266BE /* ReminderTests.swift in Sources */,
 				C53C30BEE777B663FE0C7CB2 /* SiriAndTimeZoneTests.swift in Sources */,
 				307683DC61AA1F707516C178 /* Support.swift in Sources */,
@@ -832,6 +840,7 @@
 				2FDD0259B823E70C0DFC52A5 /* PriorityPickerView.swift in Sources */,
 				3A397DEF0DC2F76418D75A11 /* ProgressCard.swift in Sources */,
 				6DEF3CEB0E001CCCB5092EA4 /* ProgressStats.swift in Sources */,
+				627B611348883D4B329AB776 /* RatingPrompt.swift in Sources */,
 				DCA9D82F7910331F8B7D1312 /* SettingsComponents.swift in Sources */,
 				2A5AD7F747AE78F62480D61A /* SettingsPages.swift in Sources */,
 				386F833B651B2BB9334C747E /* SettingsView.swift in Sources */,
@@ -888,6 +897,7 @@
 				8D0932E68E3B913511EAC14B /* PriorityPickerView.swift in Sources */,
 				29E81FBB375603F76B83504C /* ProgressCard.swift in Sources */,
 				1BC4A1089964E0B48AA90E12 /* ProgressStats.swift in Sources */,
+				FD6E0317BA93E6E1C66F106C /* RatingPrompt.swift in Sources */,
 				F8DBA7B6367A9E1637E2E97F /* SettingsComponents.swift in Sources */,
 				8528167267252E9127978F4A /* SettingsPages.swift in Sources */,
 				032797841945F11F18CEBB7C /* SettingsView.swift in Sources */,
