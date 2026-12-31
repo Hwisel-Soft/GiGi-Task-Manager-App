@@ -24,7 +24,7 @@ struct WaitingView: View {
                     .font(.title.weight(.heavy))
                     .foregroundColor(C.text)
                     .tracking(-1)
-                Text("\(store.waitingTasks.count) task\(store.waitingTasks.count == 1 ? "" : "s") waiting")
+                Text("\(store.waitingTasks.count) tasks waiting")
                     .font(.footnote.weight(.medium))
                     .foregroundColor(C.muted)
             }
@@ -85,7 +85,7 @@ struct WaitingView: View {
                     .font(.subheadline.bold())
                     .foregroundColor(C.text)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("Waiting on \(task.waitingOn ?? "someone")")
+                Text("Waiting on \(task.waitingOn ?? String(localized: "someone"))")
                     .font(.caption)
                     .foregroundColor(C.muted)
                 if let label = followUpLabel(task) {
@@ -130,6 +130,6 @@ struct WaitingView: View {
         let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]; isoFmt.timeZone = .current
         guard let date = isoFmt.date(from: dateStr) else { return nil }
         let df = DateFormatter(); df.dateStyle = .medium; df.timeStyle = .none
-        return "Follow up: \(df.string(from: date))"
+        return String(format: String(localized: "Follow up: %@"), df.string(from: date))
     }
 }

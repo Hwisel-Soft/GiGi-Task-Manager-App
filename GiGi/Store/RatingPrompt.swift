@@ -49,6 +49,6 @@ extension AppStore {
     /// A form, popup or task page is open, so this isn't the moment to interrupt.
     var isShowingSomething: Bool {
         showWelcome || showAddTask || showBookTime || showWaitingSheet || showNudgeSheet || showCategorySheet
-            || showSiriInfo || showMicInfo || showDetail || lapsedTask != nil
+            || showDetail || lapsedTask != nil
     }
 }

@@ -15,7 +15,10 @@ struct NudgeSheet: View {
         } else {
             notePart = ""
         }
-        return "Hey \(t.waitingOn?.isEmpty == false ? t.waitingOn! : "there"), just following up on \"\(t.title)\".\(notePart) Thanks!"
+        guard let name = t.waitingOn, !name.isEmpty else {
+            return String(localized: "Hey there, just following up on \"\(t.title)\".\(notePart) Thanks!")
+        }
+        return String(localized: "Hey \(name), just following up on \"\(t.title)\".\(notePart) Thanks!")
     }
 
     /// .urlQueryAllowed leaves "&" and "#" alone, which cut the message short at that point.
@@ -28,7 +31,7 @@ struct NudgeSheet: View {
             ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if let t = task {
-                    Text("Following up with \(t.waitingOn?.isEmpty == false ? t.waitingOn! : "someone") about:")
+                    Text("Following up with \(t.waitingOn?.isEmpty == false ? t.waitingOn! : String(localized: "someone")) about:")
                         .font(.callout)
                         .foregroundColor(C.sub)
 
@@ -66,7 +69,7 @@ struct NudgeSheet: View {
                         }
                         #endif
                         nudgeButton(label: "Mail", icon: "envelope.fill", bg: C.primary) {
-                            let subject = Self.encode("Following up: \(t.title)")
+                            let subject = Self.encode(String(localized: "Following up: \(t.title)"))
                             let body = Self.encode(nudgeMessage)
                             if let url = URL(string: "mailto:?subject=\(subject)&body=\(body)") {
                                 gigiOpenURL(url)
@@ -100,7 +103,7 @@ struct NudgeSheet: View {
     }
 
     @ViewBuilder
-    func nudgeButton(label: String, icon: String, bg: Color, fgColor: Color = .white, bordered: Bool = false, action: @escaping () -> Void) -> some View {
+    func nudgeButton(label: LocalizedStringKey, icon: String, bg: Color, fgColor: Color = .white, bordered: Bool = false, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label(label, systemImage: icon)
                 .font(.subheadline.bold())

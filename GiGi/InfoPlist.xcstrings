@@ -1,0 +1,57 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSCalendarsFullAccessUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το GiGi προσθέτει τις προγραμματισμένες εργασίες σας στο ημερολόγιο και ελέγχει τα άλλα συμβάντα σας για να σας προειδοποιεί όταν συμπίπτουν."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GiGi adds your booked tasks to your calendar and checks your other events so it can warn you about clashes."
+          }
+        }
+      }
+    },
+    "NSMicrophoneUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το GiGi χρησιμοποιεί το μικρόφωνο για να υπαγορεύετε εργασίες με τη φωνή σας."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GiGi uses the microphone to let you dictate tasks by voice."
+          }
+        }
+      }
+    },
+    "NSSpeechRecognitionUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το GiGi χρησιμοποιεί αναγνώριση ομιλίας για να μετατρέπει τη φωνή σας σε τίτλους εργασιών και σημειώσεις."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GiGi uses speech recognition to transcribe your voice into task titles and notes."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

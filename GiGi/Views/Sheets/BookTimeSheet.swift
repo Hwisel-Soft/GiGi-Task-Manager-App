@@ -7,7 +7,7 @@ struct BookTimeSheet: View {
     private let durations = AppStore.durations
 
     private var taskTitle: String {
-        store.selectedTask()?.title ?? "Task"
+        store.selectedTask()?.title ?? String(localized: "Task")
     }
 
     private var conflict: GTask? {
@@ -35,6 +35,16 @@ struct BookTimeSheet: View {
         return start < Env.now
     }
 
+    private var bookLabel: LocalizedStringKey {
+        if isTimeInPast { return "Choose a Future Time" }
+        return conflict != nil || externalConflict != nil ? "Book It Anyway" : "Book It"
+    }
+
+    private func book() {
+        if let id = store.selectedTaskId { store.bookTask(id) }
+        else { store.showBookTime = false }
+    }
+
     var body: some View {
         @Bindable var store = store
         NavigationStack {
@@ -53,6 +63,9 @@ struct BookTimeSheet: View {
                     }
 
                     // Date picker
+                    #if os(macOS)
+                    MonthCalendar(date: $store.bookForm.date, minDate: minDate)
+                    #else
                     DatePicker("", selection: $store.bookForm.date,
                                in: minDate...,
                                displayedComponents: .date)
@@ -62,6 +75,7 @@ struct BookTimeSheet: View {
                         .onChange(of: store.bookForm.date) { _, newVal in
                             if newVal < minDate { store.bookForm.date = minDate }
                         }
+                    #endif
 
                     // Time picker (12-hour; AM/PM follows the hour)
                     sectionLabel("Time")
@@ -110,7 +124,7 @@ struct BookTimeSheet: View {
                     HStack(spacing: 8) {
                         ForEach(durations, id: \.self) { d in
                             Button { store.bookForm.duration = d } label: {
-                                Text(d)
+                                Text(AppStore.durationLabel(d))
                                     .font(.footnote.weight(.semibold))
                                     .foregroundColor(store.bookForm.duration == d ? C.primary : C.text)
                                     .padding(.horizontal, 12)
@@ -167,10 +181,10 @@ struct BookTimeSheet: View {
                             Image(systemName: "calendar.badge.exclamationmark")
                                 .foregroundColor(C.high)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Calendar conflict: \(e.title ?? "Event")")
+                                Text("Calendar conflict: \(e.title ?? String(localized: "Event"))")
                                     .font(.footnote.weight(.semibold))
                                     .foregroundColor(C.text)
-                                Text(externalConflictTimeLabel(e) + "  ·  You can still proceed.")
+                                Text("\(externalConflictTimeLabel(e))  ·  You can still proceed.")
                                     .font(.caption2)
                                     .foregroundColor(C.muted)
                             }
@@ -180,13 +194,11 @@ struct BookTimeSheet: View {
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                     }
 
-                    // Book button
-                    Button {
-                        if let id = store.selectedTaskId { store.bookTask(id) }
-                        else { store.showBookTime = false }
-                    } label: {
+                    // Book button. The Mac has it in the sheet's footer, next to Cancel.
+                    #if os(iOS)
+                    Button { book() } label: {
                         let blocked = isTimeInPast
-                        Text(blocked ? "Choose a Future Time" : (conflict != nil || externalConflict != nil) ? "Book It Anyway" : "Book It")
+                        Text(bookLabel)
                             .font(.callout.weight(.heavy))
                             .foregroundColor(.white)
                             .frame(maxWidth: .infinity)
@@ -201,6 +213,7 @@ struct BookTimeSheet: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(isTimeInPast)
+                    #endif
                 }
                 .padding(24)
             }
@@ -212,6 +225,11 @@ struct BookTimeSheet: View {
                     Button("Cancel") { store.showBookTime = false }
                         .foregroundColor(C.primary)
                 }
+                #if os(macOS)
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(bookLabel) { book() }.disabled(isTimeInPast)
+                }
+                #endif
             }
         }
         #if os(iOS)
@@ -221,8 +239,9 @@ struct BookTimeSheet: View {
         #endif
     }
 
-    @ViewBuilder func sectionLabel(_ s: String) -> some View {
-        Text(s.uppercased())
+    @ViewBuilder func sectionLabel(_ s: LocalizedStringKey) -> some View {
+        Text(s)
+            .textCase(.uppercase)
             .font(.caption2.bold())
             .foregroundColor(C.muted)
             .tracking(0.8)

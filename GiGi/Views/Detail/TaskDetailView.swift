@@ -147,7 +147,7 @@ struct TaskDetailView: View {
                                 .font(.caption2.weight(.heavy))
                                 .foregroundColor(C.purple)
                                 .tracking(0.8)
-                            Text(task.waitingOn ?? "Someone")
+                            Text(task.waitingOn ?? String(localized: "Someone"))
                                 .font(.headline.bold())
                                 .foregroundColor(C.text)
                             if let note = task.waitingNote {
@@ -428,9 +428,9 @@ struct TaskDetailView: View {
     func bookedDateFull(_ iso: String) -> String {
         guard let d = Self.isoFmt.date(from: iso) else { return iso }
         let cal = Calendar.current
-        if cal.isDateInToday(d) { return "Today" }
-        if cal.isDateInTomorrow(d) { return "Tomorrow" }
-        if cal.isDateInYesterday(d) { return "Yesterday" }
+        if cal.isDateInToday(d) { return String(localized: "Today") }
+        if cal.isDateInTomorrow(d) { return String(localized: "Tomorrow") }
+        if cal.isDateInYesterday(d) { return String(localized: "Yesterday") }
         return Self.fullDateFmt.string(from: d)
     }
 
@@ -440,7 +440,7 @@ struct TaskDetailView: View {
     }
 
     @ViewBuilder func stateBadge(_ task: GTask) -> some View {
-        let (label, color): (String, Color) = {
+        let (label, color): (LocalizedStringKey, Color) = {
             switch task.state {
             case .unscheduled: return ("Unscheduled", C.primary)
             case .booked: return ("Booked", C.green)
@@ -458,8 +458,9 @@ struct TaskDetailView: View {
             .clipShape(Capsule())
     }
 
-    @ViewBuilder func sectionLabel(_ s: String) -> some View {
-        Text(s.uppercased())
+    @ViewBuilder func sectionLabel(_ s: LocalizedStringKey) -> some View {
+        Text(s)
+            .textCase(.uppercase)
             .font(.caption2.bold())
             .foregroundColor(C.muted)
             .tracking(0.8)
@@ -469,10 +470,10 @@ struct TaskDetailView: View {
     func followUpLabel(_ task: GTask) -> String {
         let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]; isoFmt.timeZone = .current
         guard let dateStr = task.followUpDate, let date = isoFmt.date(from: dateStr) else {
-            return "Set Follow-up Date"
+            return String(localized: "Set Follow-up Date")
         }
         let df = DateFormatter(); df.dateStyle = .medium; df.timeStyle = .none
-        return "Follow-up: \(df.string(from: date))"
+        return String(localized: "Follow-up: \(df.string(from: date))")
     }
 }
 

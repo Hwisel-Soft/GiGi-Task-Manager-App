@@ -118,8 +118,9 @@ struct WaitingSheet: View {
         )
     }
 
-    @ViewBuilder func fieldLabel(_ s: String) -> some View {
-        Text(s.uppercased())
+    @ViewBuilder func fieldLabel(_ s: LocalizedStringKey) -> some View {
+        Text(s)
+            .textCase(.uppercase)
             .font(.caption2.bold())
             .foregroundColor(C.muted)
             .tracking(0.8)

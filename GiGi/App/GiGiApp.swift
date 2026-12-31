@@ -97,12 +97,10 @@ struct RootView: View {
         .sheet(isPresented: $store.showWelcome) { WelcomeView().interactiveDismissDisabled() }
         #endif
         .sheet(isPresented: $store.showAddTask) { AddTaskSheet().macSheet(height: 700) }
-        .sheet(isPresented: $store.showBookTime) { BookTimeSheet().macSheet() }
+        .sheet(isPresented: $store.showBookTime) { BookTimeSheet().macSheet(height: 660) }
         .sheet(isPresented: $store.showWaitingSheet) { WaitingSheet().macSheet(height: 560) }
         .sheet(isPresented: $store.showNudgeSheet) { NudgeSheet().macSheet(height: 460) }
         .sheet(isPresented: $store.showCategorySheet) { CategorySheet().macSheet(height: 560) }
-        .sheet(isPresented: $store.showSiriInfo) { SiriInfoModal() }
-        .sheet(isPresented: $store.showMicInfo) { MicInfoModal() }
         .sheet(isPresented: $subStore.showPaywall) { PaywallSheet().macSheet(height: 690) }
         .overlay {
             if let task = currentLapsedTask {

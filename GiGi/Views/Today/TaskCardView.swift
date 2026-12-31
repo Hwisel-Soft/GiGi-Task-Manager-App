@@ -150,26 +150,8 @@ struct TaskCardView: View {
     }
 
     @ViewBuilder
-    private var priorityPill: some View {
-        let (label, fg, bg): (String, Color, Color) = {
-            switch task.priority {
-            case .high: return ("High", C.high, C.highLight)
-            case .medium: return ("Med", C.med, C.medLight)
-            case .low: return ("Low", C.green, C.greenLight)
-            }
-        }()
-        Text(label)
-            .font(.caption2.bold())
-            .foregroundColor(fg)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 2)
-            .background(bg)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-    }
-
-    @ViewBuilder
     private var priorityBadgeCompact: some View {
-        let (label, fg, bg): (String, Color, Color) = {
+        let (label, fg, bg): (LocalizedStringKey, Color, Color) = {
             switch task.priority {
             case .high:   return ("High", C.high, C.highLight)
             case .medium: return ("Med", C.primary, C.primaryLight)
@@ -190,19 +172,19 @@ struct TaskCardView: View {
         let lapsed = store.isLapsed(task)
         let carried = task.autoRolled == true && !lapsed
         let followUpOverdue = task.state == .waiting && store.isFollowUpDue(task)
-        let (label, fg, bg): (String, Color, Color) = {
+        let (label, fg, bg): (LocalizedStringKey?, Color, Color) = {
             if lapsed { return ("Lapsed", C.high, C.highLight) }
             if followUpOverdue { return ("Follow up", C.med, C.medLight) }
             switch task.state {
             case .booked: return ("Booked", C.green, C.greenLight)
             case .unscheduled: return ("Unscheduled", C.primary, C.primaryLight)
             case .waiting: return ("Waiting", C.purple, C.purpleLight)
-            default: return ("", C.muted, C.card)
+            default: return (nil, C.muted, C.card)
             }
         }()
         if carried {
             CarriedBadge(C: C)
-        } else if !label.isEmpty {
+        } else if let label {
             Text(label)
                 .font(.caption2.bold())
                 .foregroundColor(fg)
@@ -214,7 +196,7 @@ struct TaskCardView: View {
     }
 
     @ViewBuilder
-    func actionBtn(label: String, icon: String? = nil, emoji: String? = nil, bg: Color, cornerRight: CGFloat = 0, action: @escaping () -> Void) -> some View {
+    func actionBtn(label: LocalizedStringKey, icon: String? = nil, emoji: String? = nil, bg: Color, cornerRight: CGFloat = 0, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 4) {
                 if let icon { Image(systemName: icon).font(.callout.weight(.medium)) }
@@ -232,12 +214,12 @@ struct TaskCardView: View {
     }
 
     private var cardAccessibilityLabel: String {
-        var parts = [task.title, "\(task.priority.label) priority"]
-        if let range = store.timeRangeLabel(task, separator: " to ") {
-            parts.append("Scheduled \(range)")
+        var parts = [task.title, String(localized: "\(task.priority.label) priority")]
+        if let range = store.timeRangeLabel(task, separator: " \(String(localized: "to")) ") {
+            parts.append(String(localized: "Scheduled \(range)"))
         }
-        if let days = task.carriedDays, days > 0 { parts.append("Carried \(days) day\(days == 1 ? "" : "s")") }
-        if store.isLapsed(task) { parts.append("Lapsed") }
+        if let days = task.carriedDays, days > 0 { parts.append(String(localized: "Carried \(days) days")) }
+        if store.isLapsed(task) { parts.append(String(localized: "Lapsed")) }
         else if task.autoRolled == true { parts.append(String(localized: "Carried over")) }
         if !task.category.isEmpty { parts.append(task.category) }
         return parts.joined(separator: ", ")
@@ -263,34 +245,23 @@ struct TaskCardView: View {
         f.timeZone = .current
         return f
     }()
-    private static let dayOfWeekFmt: DateFormatter = { let f = DateFormatter(); f.dateFormat = "EEE"; return f }()
-    private static let scheduleLabelFmt: DateFormatter = { let f = DateFormatter(); f.dateFormat = "EEE MMM d"; return f }()
-    private static let sameYearFmt: DateFormatter = { let f = DateFormatter(); f.dateFormat = "MMM d"; return f }()
-    private static let fullYearFmt: DateFormatter = { let f = DateFormatter(); f.dateFormat = "MMM d, yyyy"; return f }()
+    private static let dayOfWeekFmt: DateFormatter = .parts("EEE")
+    private static let scheduleLabelFmt: DateFormatter = .parts("EEE MMM d")
 
     func formattedDeadline(_ dl: String) -> String {
         guard dl.contains("-"), let d = Self.isoFmt.date(from: dl) else { return dl }
         let days = daysUntilDeadline(dl)
-        if days == 0 { return "today" }
-        if days == 1 { return "tomorrow" }
+        if days == 0 { return String(localized: "today") }
+        if days == 1 { return String(localized: "tomorrow") }
         return Self.dayOfWeekFmt.string(from: d)
-    }
-
-    func shortCreatedDate(_ iso: String) -> String {
-        guard let d = Self.isoFmt.date(from: iso) else { return "" }
-        let cal = Calendar.current
-        if cal.isDateInToday(d) { return "Added today" }
-        if cal.isDateInYesterday(d) { return "Added yesterday" }
-        let fmt = cal.component(.year, from: d) == cal.component(.year, from: Env.now) ? Self.sameYearFmt : Self.fullYearFmt
-        return "Added \(fmt.string(from: d))"
     }
 
     func scheduledDateLabel(_ iso: String) -> String {
         guard let d = Self.isoFmt.date(from: iso) else { return "" }
         let cal = Calendar.current
-        if cal.isDateInToday(d) { return "Today" }
-        if cal.isDateInTomorrow(d) { return "Tomorrow" }
-        if cal.isDateInYesterday(d) { return "Yesterday" }
+        if cal.isDateInToday(d) { return String(localized: "Today") }
+        if cal.isDateInTomorrow(d) { return String(localized: "Tomorrow") }
+        if cal.isDateInYesterday(d) { return String(localized: "Yesterday") }
         return Self.scheduleLabelFmt.string(from: d)
     }
 

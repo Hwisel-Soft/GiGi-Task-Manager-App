@@ -37,6 +37,8 @@
 			<string>jee jee tasks</string>
 		</dict>
 	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>GiGi adds your booked tasks to your calendar and checks your other events so it can warn you about clashes.</string>
 	<key>NSMicrophoneUsageDescription</key>

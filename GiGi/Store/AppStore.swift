@@ -10,7 +10,7 @@ var sharedDefaults: UserDefaults { Env.defaults }
 enum AppTab: String, Hashable, CaseIterable {
     case tasks, calendar, history, settings
 
-    var title: String {
+    var title: LocalizedStringKey {
         switch self {
         case .tasks:    "Tasks"
         case .calendar: "Calendar"
@@ -33,6 +33,10 @@ enum HistorySubTab: String, CaseIterable {
     case completed = "Completed"
     case deleted = "Deleted"
     case insights = "Insights"
+
+    var label: LocalizedStringKey {
+        switch self { case .completed: "Completed"; case .deleted: "Deleted"; case .insights: "Insights" }
+    }
 }
 
 enum InsightsPeriod: String, CaseIterable {
@@ -40,6 +44,15 @@ enum InsightsPeriod: String, CaseIterable {
     case thisMonth = "This Month"
     case lastMonth = "Last Month"
     case allTime = "All Time"
+
+    var label: LocalizedStringKey {
+        switch self {
+        case .thisWeek: "This Week"
+        case .thisMonth: "This Month"
+        case .lastMonth: "Last Month"
+        case .allTime: "All Time"
+        }
+    }
 }
 
 struct AddForm {
@@ -92,6 +105,15 @@ enum TaskSort: String, CaseIterable {
     case dueTime = "Due time"
     case scheduledDate = "Scheduled date"
     case dateAdded = "Date added"
+
+    var label: LocalizedStringKey {
+        switch self {
+        case .priority: "Priority"
+        case .dueTime: "Due time"
+        case .scheduledDate: "Scheduled date"
+        case .dateAdded: "Date added"
+        }
+    }
 }
 
 @MainActor
@@ -138,8 +160,6 @@ final class AppStore {
     var showWaitingSheet: Bool = false
     var showNudgeSheet: Bool = false
     var showCategorySheet: Bool = false
-    var showSiriInfo: Bool = false
-    var showMicInfo: Bool = false
 
     // MARK: Forms
     var addForm: AddForm = AddForm()
@@ -1008,7 +1028,7 @@ final class AppStore {
 
     func moveToWaiting(_ id: Int) {
         let isoFmt = ISO8601DateFormatter.localDate(); isoFmt.formatOptions = [.withFullDate]
-        let waitingOn = waitForm.name.isEmpty ? "Someone" : waitForm.name
+        let waitingOn = waitForm.name.isEmpty ? String(localized: "Someone") : waitForm.name
         let followUpDateStr = waitForm.followUpDate.isEmpty ? nil : waitForm.followUpDate
         // Its time stays on the task, in case "Got It" comes first, but not on the calendar.
         if let task = tasks.first(where: { $0.id == id }) { removeCalendarEvent(for: task) }
@@ -1223,7 +1243,7 @@ final class AppStore {
         calendarSvc.deleteEvent(id: task.calendarEventId, title: task.title, start: start)
     }
 
-    static let weekdayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    static var weekdayNames: [String] { Calendar.current.shortWeekdaySymbols } // From Sunday.
 
     // MARK: Conflict Detection
     func conflictingTask(hour: Int, minute: Int, period: String, duration: String, excludeId: Int? = nil) -> GTask? {
@@ -1256,6 +1276,17 @@ final class AppStore {
 
     // MARK: Durations
     static let durations = ["15m", "30m", "45m", "1h", "2h"]
+    /// "30m" as people read it in their language.
+    static func durationLabel(_ duration: String) -> LocalizedStringKey {
+        switch duration {
+        case "15m": "15m"
+        case "30m": "30m"
+        case "45m": "45m"
+        case "1h": "1h"
+        case "2h": "2h"
+        default: "\(duration)"
+        }
+    }
     static func minutes(_ duration: String) -> Int {
         ["15m": 15, "30m": 30, "45m": 45, "1h": 60, "2h": 120][duration] ?? 60
     }
@@ -1267,9 +1298,9 @@ final class AppStore {
 
     // MARK: Starter categories
     /// As many as the free plan includes. People who already have GiGi keep the ones they have.
-    static let starterCategories: [GCategory] = [
-        GCategory(id:1,name:"Work",color:"#3D5AFE"),
-        GCategory(id:4,name:"Meetings",color:"#FF6B9D"),
-        GCategory(id:5,name:"Client",color:"#9C27B0"),
-    ]
+    static var starterCategories: [GCategory] { [
+        GCategory(id:1,name:String(localized: "Work"),color:"#3D5AFE"),
+        GCategory(id:4,name:String(localized: "Meetings"),color:"#FF6B9D"),
+        GCategory(id:5,name:String(localized: "Client"),color:"#9C27B0"),
+    ] }
 }

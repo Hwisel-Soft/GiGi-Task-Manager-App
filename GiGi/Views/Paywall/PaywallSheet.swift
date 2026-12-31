@@ -4,7 +4,7 @@ import StoreKit
 private struct ProFeature: Identifiable {
     let id = UUID()
     let icon: String
-    let text: String
+    let text: LocalizedStringKey
 }
 
 private let proFeatures: [ProFeature] = [
@@ -222,7 +222,7 @@ struct PaywallSheet: View {
         }
     }
 
-    func planCard(id: String, title: String, price: String, period: String, badge: String?) -> some View {
+    func planCard(id: String, title: LocalizedStringKey, price: String, period: LocalizedStringKey, badge: String?) -> some View {
         let isSelected = selectedPlan == id
         return Button { selectedPlan = id } label: {
             HStack(spacing: 14) {
@@ -290,7 +290,7 @@ struct PaywallSheet: View {
 struct ProLockedView: View {
     @Environment(AppStore.self) var store
     @Environment(SubscriptionStore.self) var subStore
-    let featureName: String
+    let featureName: LocalizedStringKey
     let icon: String
 
     private var C: GColors { store.C }

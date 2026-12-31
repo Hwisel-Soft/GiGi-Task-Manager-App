@@ -12,7 +12,7 @@ struct DurationChips: View {
                 ForEach(AppStore.durations, id: \.self) { d in
                     let on = selected == d
                     Chip(isOn: on) { selected = d } label: {
-                        Text(d)
+                        Text(AppStore.durationLabel(d))
                             .font(.callout.weight(.semibold))
                             .foregroundColor(on ? store.C.primary : store.C.text)
                     }

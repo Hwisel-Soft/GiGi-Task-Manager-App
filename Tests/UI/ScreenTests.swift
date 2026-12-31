@@ -14,6 +14,32 @@ final class ScreenTests: GiGiUITestCase {
     func testEnglish() { tour("en") }
     func testDark() { tour("dark", set: ["darkMode": "true"]) }
     func testGreek() { tour("el", args: ["-AppleLanguages", "(el)", "-AppleLocale", "el_GR"]) }
+    func testGreekForms() {
+        continueAfterFailure = true
+        launch(Self.everything, pro: true, args: ["-AppleLanguages", "(el)", "-AppleLocale", "el_GR"])
+        text("Contract").tap(); sleep(1); shot("el-detail-waiting")
+        app.buttons["Υπενθύμιση"].firstMatch.tap(); sleep(1); shot("el-nudge")
+        app.buttons["Ακύρωση"].firstMatch.tap(); app.buttons["Πίσω"].firstMatch.tap()
+        text("Send the invoice").tap(); sleep(1); shot("el-detail-booked"); app.swipeUp(); sleep(1); shot("el-detail-bottom")
+        app.swipeDown(); app.buttons["Επαναπρογραμματισμός"].firstMatch.tap(); sleep(1); shot("el-book")
+        app.buttons["Ακύρωση"].firstMatch.tap(); app.buttons["Πίσω"].firstMatch.tap()
+        app.tabBars.buttons.element(boundBy: 2).tap(); sleep(1); shot("el-history")
+        app.buttons["Στατιστικά"].firstMatch.tap(); sleep(1); shot("el-insights")
+        app.tabBars.buttons.element(boundBy: 3).tap()
+        for page in ["Προεπιλογές εργασιών", "Κατηγορίες", "Ειδοποιήσεις", "Siri", "Εμφάνιση"] {
+            XCTAssertTrue(text(page).waitForExistence(timeout: 5), page)
+            text(page).tap(); sleep(1); shot("el-settings-\(page)"); app.navigationBars.buttons.firstMatch.tap()
+        }
+    }
+
+    func testGreekForFreeUsers() {
+        continueAfterFailure = true
+        launch(Self.everything, args: ["-AppleLanguages", "(el)", "-AppleLocale", "el_GR"])
+        app.tabBars.buttons.element(boundBy: 2).tap(); sleep(1); shot("el-locked")
+        app.buttons["Αναβάθμιση σε Pro"].firstMatch.tap(); sleep(2); shot("el-paywall")
+        app.swipeUp(); sleep(1); shot("el-paywall-bottom")
+    }
+
     func testLargeText() { tour("xl", args: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]) }
 
     func testDetailAndSheets() {

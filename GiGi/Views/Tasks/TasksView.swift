@@ -6,6 +6,16 @@ enum TaskFilter: String, CaseIterable {
     case scheduled = "Scheduled"
     case unscheduled = "Unscheduled"
     case waiting = "Waiting"
+
+    var label: LocalizedStringKey {
+        switch self {
+        case .all: "All"
+        case .lapsed: "Lapsed"
+        case .scheduled: "Scheduled"
+        case .unscheduled: "Unscheduled"
+        case .waiting: "Waiting"
+        }
+    }
 }
 
 struct TasksView: View {
@@ -34,7 +44,7 @@ struct TasksView: View {
                         HStack(spacing: 4) {
                             Image(systemName: "arrow.up.arrow.down")
                                 .font(.caption.weight(.semibold))
-                            Text(sort.rawValue)
+                            Text(sort.label)
                                 .font(.caption.weight(.semibold))
                         }
                         .foregroundColor(C.primary)
@@ -121,19 +131,19 @@ struct TasksView: View {
         let unscheduled = applySorting(store.unscheduledTasks)
         let waiting = applySorting(store.waitingTasks.filter { !store.isFollowUpDue($0) })
         if !scheduled.isEmpty {
-            sectionHeader("SCHEDULED", count: scheduled.count, expanded: $scheduledExpanded)
+            sectionHeader("SCHEDULED (\(scheduled.count))", expanded: $scheduledExpanded)
             if scheduledExpanded {
                 ForEach(scheduled) { TaskCardView(task: $0, showStateBadge: true) }
             }
         }
         if !waiting.isEmpty {
-            sectionHeader("WAITING", count: waiting.count, expanded: $waitingExpanded)
+            sectionHeader("WAITING (\(waiting.count))", expanded: $waitingExpanded)
             if waitingExpanded {
                 ForEach(waiting) { TaskCardView(task: $0, showStateBadge: true) }
             }
         }
         if !unscheduled.isEmpty {
-            sectionHeader("UNSCHEDULED", count: unscheduled.count, expanded: $unscheduledExpanded)
+            sectionHeader("UNSCHEDULED (\(unscheduled.count))", expanded: $unscheduledExpanded)
             if unscheduledExpanded {
                 ForEach(unscheduled) { TaskCardView(task: $0, showStateBadge: true) }
             }
@@ -194,7 +204,7 @@ struct TasksView: View {
     @ViewBuilder
     func filterChip(_ f: TaskFilter) -> some View {
         Button { filter = f } label: {
-            Text(f.rawValue)
+            Text(f.label)
                 .font(.footnote.weight(.semibold))
                 .foregroundColor(filter == f ? .white : C.text)
                 .padding(.horizontal, 14)
@@ -207,13 +217,13 @@ struct TasksView: View {
     }
 
     @ViewBuilder
-    func sectionHeader(_ title: String, count: Int, expanded: Binding<Bool>) -> some View {
+    func sectionHeader(_ title: LocalizedStringKey, expanded: Binding<Bool>) -> some View {
         let isExpanded = expanded.wrappedValue
         Button {
             withAnimation(.spring(duration: 0.25)) { expanded.wrappedValue.toggle() }
         } label: {
             HStack(spacing: 4) {
-                Text("\(title) (\(count))")
+                Text(title)
                     .font(.caption2.bold())
                     .foregroundColor(isExpanded ? C.muted : C.sub)
                     .tracking(0.8)
@@ -353,7 +363,7 @@ struct TasksView: View {
                     showSortSheet = false
                 } label: {
                     HStack {
-                        Text(s.rawValue)
+                        Text(s.label)
                             .font(.callout)
                             .foregroundColor(C.text)
                         Spacer()

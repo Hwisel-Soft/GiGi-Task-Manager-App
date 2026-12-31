@@ -55,7 +55,7 @@ struct CategorySheet: View {
                         Circle()
                             .fill(Color(hex: store.catForm.color))
                             .frame(width: 12, height: 12)
-                        Text(store.catForm.name.isEmpty ? "Preview" : store.catForm.name)
+                        Text(store.catForm.name.isEmpty ? String(localized: "Preview") : store.catForm.name)
                             .font(.callout.bold())
                             .foregroundColor(C.text)
                         Text("· category tag")
@@ -147,8 +147,9 @@ struct CategorySheet: View {
         #endif
     }
 
-    @ViewBuilder func fieldLabel(_ s: String) -> some View {
-        Text(s.uppercased())
+    @ViewBuilder func fieldLabel(_ s: LocalizedStringKey) -> some View {
+        Text(s)
+            .textCase(.uppercase)
             .font(.caption2.bold())
             .foregroundColor(C.muted)
             .tracking(0.8)

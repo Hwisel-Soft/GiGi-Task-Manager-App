@@ -30,11 +30,11 @@ private struct CelebrationContent: View {
     private var C: GColors { store.C }
 
     private var starWord: String {
-        celebration.stars == 1 ? "1 star" : "\(celebration.stars) stars"
+        String(localized: "\(celebration.stars) stars")
     }
 
-    private var message: String {
-        let lines = ["Nice.", "Done.", "One down.", "Well done.", "Keep it rolling."]
+    private var message: LocalizedStringKey {
+        let lines: [LocalizedStringKey] = ["Nice.", "Done.", "One down.", "Well done.", "Keep it rolling."]
         return lines[abs(celebration.id.hashValue) % lines.count]
     }
 

@@ -43,7 +43,7 @@ struct ProgressCard: View {
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .shadow(color: .black.opacity(0.05), radius: 4, x: 0, y: 2)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(headline(p)). \(subline(p, streak)). \(streak) day streak, \(stars) stars.")
+        .accessibilityLabel("\(headline(p)). \(subline(p, streak)). Streak in days: \(streak). Stars: \(stars).")
     }
 
     private func ring(_ p: DayProgress) -> some View {
@@ -73,22 +73,22 @@ struct ProgressCard: View {
 
     private func headline(_ p: DayProgress) -> String {
         if p.total == 0 {
-            return store.unscheduledTasks.isEmpty ? "Clear day" : "Nothing booked today"
+            return store.unscheduledTasks.isEmpty ? String(localized: "Clear day") : String(localized: "Nothing booked today")
         }
-        if p.isComplete { return "Day complete" }
-        if p.done == 0 { return "\(p.remaining) to do today" }
-        return "\(p.done) done, \(p.remaining) to go"
+        if p.isComplete { return String(localized: "Day complete") }
+        if p.done == 0 { return String(localized: "\(p.remaining) to do today") }
+        return String(localized: "\(p.done) done, \(p.remaining) to go")
     }
 
     private func subline(_ p: DayProgress, _ streak: Int) -> String {
-        if p.isComplete { return streak > 1 ? "\(streak)-day streak. Well earned." : "Well earned." }
+        if p.isComplete { return streak > 1 ? String(localized: "\(streak)-day streak. Well earned.") : String(localized: "Well earned.") }
         if p.total == 0 {
             let n = store.unscheduledTasks.count
-            if n == 1 { return "Book a time for your open task." }
-            return n == 0 ? "Add something worth doing." : "Book time for one of your \(n) open tasks."
+            if n == 1 { return String(localized: "Book a time for your open task.") }
+            return n == 0 ? String(localized: "Add something worth doing.") : String(localized: "Book time for one of your \(n) open tasks.")
         }
-        if streak > 0 && p.done == 0 { return "Finish one to keep your \(streak)-day streak." }
-        if streak > 0 { return "\(streak)-day streak" }
-        return "Finish one to start a streak."
+        if streak > 0 && p.done == 0 { return String(localized: "Finish one to keep your \(streak)-day streak.") }
+        if streak > 0 { return String(localized: "\(streak)-day streak") }
+        return String(localized: "Finish one to start a streak.")
     }
 }

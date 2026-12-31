@@ -208,8 +208,9 @@ struct AddTaskSheet: View {
         }
     }
 
-    @ViewBuilder func label(_ s: String) -> some View {
-        Text(s.uppercased())
+    @ViewBuilder func label(_ s: LocalizedStringKey) -> some View {
+        Text(s)
+            .textCase(.uppercase)
             .font(.caption2.bold())
             .foregroundColor(C.muted)
             .tracking(0.8)

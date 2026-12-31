@@ -7,8 +7,8 @@ struct CalendarView: View {
     /// Pages in the carousel: a year back, two years ahead.
     @State private var days = Array((CalDay.today - 365)...(CalDay.today + 730))
 
-    private static let monthFmt: DateFormatter = { let f = DateFormatter(); f.dateFormat = "MMMM yyyy"; return f }()
-    private static let rangeFmt: DateFormatter = { let f = DateFormatter(); f.dateFormat = "MMM d"; return f }()
+    private static let monthFmt: DateFormatter = .parts("MMMM yyyy")
+    private static let rangeFmt: DateFormatter = .parts("MMM d")
 
     private var weekStart: Int { CalDay.startOfWeek(store.calDay) }
 
@@ -312,7 +312,7 @@ struct CalendarView: View {
                         .foregroundColor(C.muted)
                 }
                 if waiting {
-                    Text("Follow-up overdue · \(task.waitingOn ?? "someone")")
+                    Text("Follow-up overdue · \(task.waitingOn ?? String(localized: "someone"))")
                         .font(.caption2.weight(.semibold))
                         .foregroundColor(C.purple)
                 }
@@ -343,9 +343,9 @@ struct CalendarView: View {
         .shadow(color: .black.opacity(0.05), radius: 5, x: 0, y: 2)
     }
 
-    func motivationalText(weekday day: Int, count: Int) -> String { // 0=Sun … 6=Sat
+    func motivationalText(weekday day: Int, count: Int) -> LocalizedStringKey { // 0=Sun … 6=Sat
         let bucket = min(count, 3) // 0, 1, 2, 3+
-        let table: [[String]] = [
+        let table: [[LocalizedStringKey]] = [
             // Sun
             ["Rest up — the week starts fresh tomorrow.",
              "One task on Sunday? Respect.",
@@ -385,8 +385,9 @@ struct CalendarView: View {
         return table[day][bucket]
     }
 
-    func dayEmptyTitle(weekday: Int) -> String {
-        ["Clean slate!", "Wide open.", "Free as a bird.", "Nothing yet.", "All yours.", "Empty canvas.", "Open schedule."][weekday]
+    func dayEmptyTitle(weekday: Int) -> LocalizedStringKey {
+        let titles: [LocalizedStringKey] = ["Clean slate!", "Wide open.", "Free as a bird.", "Nothing yet.", "All yours.", "Empty canvas.", "Open schedule."]
+        return titles[weekday]
     }
 }
 

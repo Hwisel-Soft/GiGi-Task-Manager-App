@@ -19,6 +19,7 @@ targets:
       properties:
         CFBundleShortVersionString: "1.0.2"
         CFBundleVersion: "52"
+        ITSAppUsesNonExemptEncryption: false
         INAlternativeAppNames:
           - INAlternativeAppName: Gigi
             INAlternativeAppNamePronunciationHint: jee jee
@@ -69,6 +70,7 @@ targets:
         CFBundleDisplayName: GiGi
         CFBundleShortVersionString: "1.0.2"
         CFBundleVersion: "52"
+        ITSAppUsesNonExemptEncryption: false
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
@@ -95,6 +97,7 @@ targets:
       properties:
         CFBundleShortVersionString: "1.0.2"
         CFBundleVersion: "17"
+        ITSAppUsesNonExemptEncryption: false
         INAlternativeAppNames:
           - INAlternativeAppName: Gigi
             INAlternativeAppNamePronunciationHint: jee jee

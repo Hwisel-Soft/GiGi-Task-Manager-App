@@ -20,7 +20,7 @@ struct HistoryView: View {
                 HStack(spacing: 0) {
                     ForEach(HistorySubTab.allCases, id: \.self) { tab in
                         Button { store.historySubTab = tab } label: {
-                            Text(tab.rawValue)
+                            Text(tab.label)
                                 .font(.footnote.bold())
                                 .foregroundColor(store.historySubTab == tab ? C.primary : C.muted)
                                 .frame(maxWidth: .infinity)
@@ -93,10 +93,9 @@ struct HistoryView: View {
         let fmt = ISO8601DateFormatter.localDate(); fmt.formatOptions = [.withFullDate]
         guard let d = fmt.date(from: iso) else { return iso }
         let cal = Calendar.current
-        if cal.isDateInToday(d) { return "Today" }
-        if cal.isDateInYesterday(d) { return "Yesterday" }
-        let df = DateFormatter(); df.dateFormat = "MMM d"
-        return df.string(from: d)
+        if cal.isDateInToday(d) { return String(localized: "Today") }
+        if cal.isDateInYesterday(d) { return String(localized: "Yesterday") }
+        return DateFormatter.parts("MMM d").string(from: d)
     }
 
     private func finishedAt(_ task: GTask) -> String? {
@@ -155,7 +154,7 @@ struct HistoryView: View {
     }
 
     @ViewBuilder
-    func emptyState(emoji: String, title: String, sub: String) -> some View {
+    func emptyState(emoji: String, title: LocalizedStringKey, sub: LocalizedStringKey) -> some View {
         VStack(spacing: 12) {
             if emoji == "🗑" { ArtBadge.trash() } else { ArtBadge.done() }
             Text(title).font(.headline.bold()).foregroundColor(C.text)
@@ -222,7 +221,7 @@ struct InsightsView: View {
                     HStack(spacing: 8) {
                         ForEach(InsightsPeriod.allCases, id: \.self) { p in
                             Button { store.insightsPeriod = p } label: {
-                                Text(p.rawValue)
+                                Text(p.label)
                                     .font(.footnote.bold())
                                     .foregroundColor(store.insightsPeriod == p ? C.primary : C.muted)
                                     .padding(.horizontal, 14)
@@ -315,9 +314,10 @@ struct InsightsView: View {
     }
 
     @ViewBuilder
-    func kpiTile(label: String, value: Int, color: Color, bg: Color) -> some View {
+    func kpiTile(label: LocalizedStringKey, value: Int, color: Color, bg: Color) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label.uppercased())
+            Text(label)
+                .textCase(.uppercase)
                 .font(.caption2.bold())
                 .foregroundColor(color)
                 .tracking(0.5)

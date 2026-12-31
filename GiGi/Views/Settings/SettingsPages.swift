@@ -11,7 +11,7 @@ struct TaskDefaultsPage: View {
             SettingsGroup {
                 SettingsField("Default Duration") {
                     Picker("", selection: $store.defaultDuration) {
-                        ForEach(AppStore.durations, id: \.self) { Text($0).tag($0) }
+                        ForEach(AppStore.durations, id: \.self) { Text(AppStore.durationLabel($0)).tag($0) }
                     }
                 }
                 SettingsDivider()
@@ -30,7 +30,7 @@ struct TaskDefaultsPage: View {
                 SettingsDivider()
                 SettingsField("Default Sort") {
                     Picker("", selection: $store.defaultTaskSort) {
-                        ForEach(TaskSort.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        ForEach(TaskSort.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
                 }
             }

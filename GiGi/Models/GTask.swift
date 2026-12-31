@@ -3,7 +3,11 @@ import Foundation
 enum Priority: String, Codable, CaseIterable {
     case high, medium, low
     var label: String {
-        switch self { case .high: "High"; case .medium: "Medium"; case .low: "Low" }
+        switch self {
+        case .high: String(localized: "High")
+        case .medium: String(localized: "Medium")
+        case .low: String(localized: "Low")
+        }
     }
 }
 
